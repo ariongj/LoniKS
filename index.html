@@ -168,9 +168,42 @@
     <!-- Intro -->
     <section class="intro" id="intro" aria-label="Loni">
       <div class="container intro__grid">
-        <p class="kicker reveal"><span class="kicker__n">00</span><span>Loni tenda</span></p>
         <p class="manifesto" id="manifesto" data-i18n="intro.text">Për më shumë se 20 vite projektojmë, prodhojmë dhe montojmë hijen e terasave, shtëpive, restoranteve dhe lokaleve. Alumin i ekstruduar, me ngjyrosje elektrostatike në fabrikë, xham sigurie, shtof Sattler dhe motorë SOMFY e BECKER. Ju zgjidhni si të duket hapësira, ne kujdesemi që të zgjasë.</p>
         <ul class="materials" id="materials"></ul>
+      </div>
+    </section>
+
+    <!-- Pull the screen: the ZIP screen moves on a real photo (fabric built by tools/zip-screen.py) -->
+    <section class="pull" id="pull" aria-labelledby="pullTitle">
+      <div class="pull__grid">
+        <div class="pull__copy">
+          <h2 id="pullTitle" class="h2 reveal" data-i18n-html="pull.title">Uleni <em>perden</em></h2>
+          <p class="lead reveal" data-i18n="pull.lead">Kapeni shiritin dhe tërhiqeni poshtë, ose përdorni telekomandën, njësoj si në shtëpi.</p>
+          <div class="pull__controls reveal">
+            <div class="remote" role="group" data-i18n-attr="aria-label:pull.remote" aria-label="Telekomanda">
+              <button type="button" id="pullUp" data-i18n-attr="aria-label:pull.up" aria-label="Ngrini perden"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+              <button type="button" id="pullStop" data-i18n-attr="aria-label:pull.stop" aria-label="Ndaleni"><i aria-hidden="true"></i></button>
+              <button type="button" id="pullDown" data-i18n-attr="aria-label:pull.down" aria-label="Uleni perden"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            </div>
+            <div class="fabrics" role="group" data-i18n-attr="aria-label:pull.fabric" aria-label="Ngjyra e shtofit">
+              <button type="button" data-fabric="kafe" aria-pressed="true"><i style="background:#4a3a36"></i><span data-i18n="pull.brown">Kafe</span></button>
+              <button type="button" data-fabric="gri" aria-pressed="false"><i style="background:#8d8b86"></i><span data-i18n="pull.grey">Gri</span></button>
+              <button type="button" data-fabric="kuqe" aria-pressed="false"><i style="background:#b3202a"></i><span data-i18n="pull.red">E kuqe</span></button>
+            </div>
+          </div>
+          <p class="pull__facts reveal" data-i18n="pull.facts">Shtof Sattler, deri në 500 × 350 cm, me sensor ere sipas kërkesës.</p>
+          <button type="button" class="btn btn--red btn--lg reveal" data-quote="zip"><span data-i18n="pull.cta">Kërkoni ofertë për ZIP perde</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+        <figure class="pull__fig">
+          <div class="pull__stage" id="pullStage">
+            <div class="pull__photo" id="pullPhoto">
+              <img src="assets/img/zip-4-960.webp" srcset="assets/img/zip-4-960.webp 960w, assets/img/zip-4.webp 1093w" sizes="(max-width: 1080px) 150vw, 70vw" width="1093" height="620" loading="lazy" decoding="async" data-i18n-attr="alt:pull.alt" alt="Verandë me xhama slide dhe ZIP perde në një shtëpi me fasadë të bardhë" />
+              <canvas id="pullCanvas" aria-hidden="true"></canvas>
+              <div class="pull__grip" id="pullGrip" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-attr="aria-label:pull.slider" aria-label="Pozicioni i perdes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg></div>
+            </div>
+          </div>
+          <figcaption data-i18n="pull.note">Fotografi e vërtetë. Lëvizja dhe ngjyrat e shtofit janë simuluar.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -178,7 +211,7 @@
     <section class="feature" id="feature" aria-labelledby="featureTitle">
       <div class="container feature__grid">
         <div class="feature__head">
-          <p class="kicker reveal"><span class="kicker__n">01</span><span id="featureKicker">Skylux Dual</span></p>
+          <p class="kicker reveal"><span id="featureKicker">Skylux Dual</span></p>
           <h2 id="featureTitle" class="h2 reveal" data-i18n-html="feature.title">Pergola <em>bioklimatike</em></h2>
           <p class="lead reveal" data-i18n="feature.lead">Lamelat e aluminit rrotullohen me një prekje: hapini për ajër dhe dritë, mbyllini për hije dhe mbrojtje nga shiu. Me LED të integruar dhe motorë SOMFY ose BECKER, në gjashtë konfigurime.</p>
         </div>
@@ -208,7 +241,7 @@
       <div class="container">
         <div class="section-head section-head--row">
           <div>
-            <p class="kicker reveal"><span class="kicker__n">02</span><span data-i18n="products.kicker">Produktet</span></p>
+            <p class="kicker reveal"><span data-i18n="products.kicker">Produktet</span></p>
             <h2 id="productsTitle" class="h2 reveal" data-i18n-html="products.title">Hije, xham <em>&amp; ajër</em></h2>
           </div>
           <p class="section-head__lead reveal" data-i18n="products.lead">Çdo sistem prodhohet me porosi, sipas përmasave të hapësirës suaj. Klikoni një produkt për fotot dhe të dhënat teknike.</p>
@@ -222,7 +255,6 @@
       <div class="container">
         <div class="section-head section-head--row">
           <div>
-            <p class="kicker reveal"><span class="kicker__n">03</span><span data-i18n="closures.kicker">Mbyllje anësore</span></p>
             <h2 id="closuresTitle" class="h2 reveal" data-i18n-html="closures.title">Mbylleni <em>si të doni</em></h2>
           </div>
           <p class="section-head__lead reveal" data-i18n="closures.lead">Anët e pergolës apo të mbulojës mund të mbyllen me sisteme xhami, me perde ose me kornizë statike me panele alumini.</p>
@@ -235,7 +267,6 @@
     <section class="quality" id="quality" aria-labelledby="qualityTitle">
       <div class="container">
         <div class="quality__head">
-          <p class="kicker reveal"><span class="kicker__n">04</span><span data-i18n="quality.kicker">Cilësia</span></p>
           <h2 id="qualityTitle" class="h2 h2--xl reveal" data-i18n-html="quality.title">Kur bëhet fjalë për <em>cilësinë.</em></h2>
           <p class="section-head__lead reveal" data-i18n="quality.lead">Prodhimi ynë është i certifikuar nga TÜV AUSTRIA dhe Inspecco për pergola me telekomandë, çati alumini, tenda dhe sisteme xhami.</p>
         </div>
@@ -244,17 +275,16 @@
       </div>
     </section>
 
-    <!-- 20 years -->
+    <!-- 20 years: real jobs -->
     <section class="story" id="story" aria-labelledby="storyTitle">
-      <div class="container story__grid">
-        <div class="story__num reveal" aria-hidden="true"><span id="storyNum">20</span></div>
+      <div class="story__top">
+        <div class="story__lead" id="storyLead"></div>
         <div class="story__copy">
-          <p class="kicker reveal"><span class="kicker__n">05</span><span data-i18n="story.kicker">Rreth nesh</span></p>
           <h2 id="storyTitle" class="h2 reveal" data-i18n-html="story.title"><span class="js-years">20</span> vite <em>me ju.</em></h2>
           <p class="lead reveal" data-i18n="story.lead">Nga Davidovci i Shtimes, ekipi ynë i prodhimit dhe i montimit punon çdo ditë që terasa, shtëpia apo lokali juaj të përdoret në çdo stinë. Gjithçka nën një çati: projektim, prodhim dhe montim.</p>
-          <div class="story__photos" id="storyPhotos"></div>
         </div>
       </div>
+      <ul class="work" id="work"></ul>
     </section>
 
     <!-- Quote builder -->
@@ -262,7 +292,6 @@
       <div class="container">
         <div class="section-head section-head--row">
           <div>
-            <p class="kicker reveal"><span class="kicker__n">06</span><span data-i18n="offer.kicker">Oferta</span></p>
             <h2 id="offerTitle" class="h2 reveal" tabindex="-1" data-i18n-html="offer.title">Projektoni <em>hapësirën tuaj</em></h2>
           </div>
           <p class="section-head__lead reveal" data-i18n="offer.lead">Zgjidhni produktin, përmasat, ngjyrën dhe motorin. Skica teknike vizatohet ndërkohë, dhe kërkesa na vjen e shkruar gati për ofertë.</p>
@@ -353,7 +382,6 @@
     <section class="process" id="process" aria-labelledby="processTitle">
       <div class="container">
         <div class="section-head">
-          <p class="kicker reveal"><span class="kicker__n">07</span><span data-i18n="process.kicker">Procesi</span></p>
           <h2 id="processTitle" class="h2 reveal" data-i18n-html="process.title">Nga matja <em>te montimi</em></h2>
         </div>
         <ol class="timeline">
@@ -370,7 +398,6 @@
     <section class="contact" id="contact" aria-labelledby="contactTitle">
       <div class="container">
         <div class="section-head">
-          <p class="kicker reveal"><span class="kicker__n">08</span><span data-i18n="contact.kicker">Kontakt</span></p>
           <h2 id="contactTitle" class="h2 reveal" data-i18n-html="contact.title">Na gjeni <em>në Shtime</em></h2>
         </div>
         <div class="contact__grid">

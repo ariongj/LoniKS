@@ -74,7 +74,7 @@ Everything is in **`js/config.js`**:
 | `products` | The catalogue and the quote builder. With `photos` a product gets a photo card and a gallery; without, it's listed under "Edhe tenda & çadra". `specs` are the rows in the viewer |
 | `closures` | The side-closure photo grid |
 | `certificates` | The certificate cards |
-| `story` | The collage inside the big "20", and optional `factory` and `team` photos |
+| `story` | "20 vite me ju": one large photo (`lead`) and the row of finished jobs (`work`) |
 | `colors`, `fabrics`, `drives`, `extras` | The options offered in the quote builder |
 
 Page text lives in `index.html` (Albanian) and `js/i18n.js` (English).
@@ -109,7 +109,7 @@ Please confirm with Loni:
 
 Still to add:
 
-- **Factory and team photos.** The site has a place for them (`story.factory`, `story.team`). Add the photos from the "20 vite me ju" post.
+- **Factory and team photos.** Add them to `story.work`. Use the photos from the "20 vite me ju" post.
 - **Photos for the remaining awnings** (cassette, classic, window, double, parasols): add `photos` to those products and they get their own cards.
 - **WhatsApp.** No messaging number is set, so quotes go by email. If one of the phones is on WhatsApp, put it in `whatsapp`.
 - **Logo.** The badge in `index.html` (`#badge`) and `assets/favicon.svg` is a vector redraw of the LONI tenda logo. Swap in the official file if you have it.
@@ -128,7 +128,7 @@ js/image-sizes.js width and height of each photo (made by tools/image-sizes.py)
 js/main.js        everything else
 assets/img/       photos and renders (WebP, full + 960 px)
 assets/fonts/     the four typefaces (WOFF2, Latin subset)
-tools/            image-sizes.py and set-domain.py
+tools/            image-sizes.py, set-domain.py, and zip-screen.py (fabric and bar for "Uleni perden")
 pergola/, gijot/, na-kontakto/, ...   forwarding pages for the old site's addresses
 ```
 

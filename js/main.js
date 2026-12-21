@@ -29,7 +29,7 @@
   const place = [C.address, C.city].filter(Boolean).join(", ");
   const mapsQuery = C.mapsQuery || (place ? `${C.name}, ${place}` : "");
   const withPhotos = C.products.filter((p) => (p.photos || []).length);
-  const isRender = (src) => !/\/(bioklimatike|mbuloje-xhami|mbuloje-xhami-render|gijotine-\d|slide-\d|zip-\d|mbyllje-[a-z]+|collage)\.webp$/.test(src);
+  const isRender = (src) => !/\/(bioklimatike|mbuloje-xhami|mbuloje-xhami-render|gijotine-\d|slide-\d|zip-\d|mbyllje-[a-z]+)\.webp$/.test(src);
   // Every image has a 960 px sibling: name-960.webp.
   const small = (src) => src.replace(/\.webp$/, "-960.webp");
   // width/height from js/image-sizes.js, so the browser keeps the right space before a photo loads
@@ -452,7 +452,7 @@
     const q = e.target.closest("[data-quote]");
     if (q) { if (viewer.open) viewer.close(); quote(q.dataset.quote); return; }
     const g = e.target.closest("[data-gallery]");
-    if (g) openViewer(g.dataset.gallery);
+    if (g) openViewer(g.dataset.gallery, Number(g.dataset.index) || 0);
   });
 
   /* ======================================================================
@@ -508,7 +508,7 @@
     $("#closureGrid").innerHTML = list.map((c, i) => `
       <li class="tile reveal${rv}" style="transition-delay:${i * 70}ms">
         ${img(c.img, local(c), i === 0 ? "(max-width: 640px) 100vw, 40vw" : "(max-width: 640px) 100vw, 33vw")}
-        <div class="tile__cap"><span class="tile__n">${String(i + 1).padStart(2, "0")}</span><h3>${esc(local(c))}</h3>
+        <div class="tile__cap"><h3>${esc(local(c))}</h3>
           ${c.product ? `<button type="button" class="tile__link" data-gallery="${c.product}">${esc(t("details"))}${ICON.arrow}</button>` : ""}</div>
       </li>`).join("");
     observe($("#closureGrid"));
@@ -518,10 +518,9 @@
     const rv = shown($("#certs"));
     $("#certs").innerHTML = (C.certificates || []).map((c, i) => `
       <li class="cert reveal${rv}" style="transition-delay:${i * 60}ms">
-        <span class="cert__issuer">${esc(c.issuer)}</span>
-        <b class="cert__code">${esc(c.code).replace(/^ISO /, "<span>ISO</span> ")}</b>
+        <b class="cert__code">${esc(c.code)}</b>
         <span class="cert__label">${esc(local(c))}</span>
-        <svg class="cert__seal" viewBox="0 0 48 48" aria-hidden="true"><use href="#badge"/></svg>
+        <span class="cert__issuer">${esc(c.issuer)}</span>
       </li>`).join("");
     $("#certHolder").textContent = fill(t("holder"), { name: C.legalName, address: C.address, city: C.city });
     observe($("#certs"));
@@ -529,14 +528,151 @@
 
   function renderStory() {
     const s = C.story || {};
-    $("#storyNum").textContent = C.years;
-    if (s.collage) lazyBg($("#storyNum"), fit(s.collage));
-    $(".story__num").classList.toggle("has-photo", !!s.collage);
-    const photos = [[s.factory, t("factory")], [s.team, t("team")]].filter(([src]) => src);
-    $("#storyPhotos").innerHTML = photos.map(([src, label]) =>
-      `<figure class="reveal">${img(src, label, "(max-width: 1080px) 50vw, 25vw")}<figcaption>${esc(label)}</figcaption></figure>`).join("");
-    observe($("#storyPhotos"));
+    // A photo with a product opens that product's gallery at the same photo.
+    const photo = (w, sizes) => {
+      const p = C.products.find((x) => x.id === w.product);
+      const pic = img(w.img, local(w), sizes, w.pos ? `style="object-position:${esc(w.pos)}"` : "");
+      return p ? `<button type="button" data-gallery="${p.id}" data-index="${Math.max(0, p.photos.indexOf(w.img))}">${pic}</button>` : pic;
+    };
+    $("#storyLead").innerHTML = s.lead ? photo(s.lead, "(max-width: 1080px) 100vw, 62vw") : "";
+    $("#work").hidden = !(s.work || []).length;
+    $("#work").innerHTML = (s.work || []).map((w) =>
+      `<li>${photo(w, "(max-width: 760px) 82vw, 50vw")}<span>${esc(local(w))}</span></li>`).join("");
   }
+
+  /* ======================================================================
+     Pull the screen: a ZIP screen on a real photo. The numbers are measured on
+     assets/img/zip-4.webp (see tools/zip-screen.py).
+     ====================================================================== */
+  const SCREEN = {
+    w: 1093, h: 620, x0: 124, x1: 797, y0: 148,
+    top: (x) => 234.139780 - 0.0858208775 * x - 2.18249566e-05 * x * x,   // under the cassette
+    up: (x) => 290.036548 - 0.0743807192 * x - 1.14252408e-05 * x * x,    // the bar where it hangs in the photo
+    down: (x) => 547 + 0.02 * x                                          // the bar on the sill
+  };
+  const pull = { pos: 0, goal: null, last: 0, fabric: "kafe", ready: false, moved: false, imgs: {} };
+  const pullCanvas = $("#pullCanvas"), pullGrip = $("#pullGrip"), pullPhoto = $("#pullPhoto");
+  const pullCtx = pullCanvas.getContext("2d");
+  const barAt = (x) => SCREEN.up(x) + (SCREEN.down(x) - SCREEN.up(x)) * pull.pos;
+
+  function drawPull() {
+    const S = SCREEN, c = pullCtx, k = pullCanvas.width / S.w;
+    const mid = (S.x0 + S.x1) / 2;
+    pullGrip.style.top = `${((barAt(mid) + 4) / S.h) * 100}%`;
+    const pct = Math.round(pull.pos * 100);
+    pullGrip.setAttribute("aria-valuenow", pct);
+    $("#pullUp").disabled = pct === 0;
+    $("#pullDown").disabled = pct === 100;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, pullCanvas.width, pullCanvas.height);
+    const cloth = pull.imgs[pull.fabric], bar = pull.imgs.bar;
+    if (!cloth || !bar || (pull.pos === 0 && pull.fabric === "kafe")) return;   // the photo itself
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.save();
+    c.beginPath();
+    for (let x = S.x0; x <= S.x1; x += 12) c.lineTo(x, S.top(x) + 1);
+    c.lineTo(S.x1, S.top(S.x1) + 1);
+    c.lineTo(S.x1, barAt(S.x1) + 2);
+    for (let x = S.x1; x >= S.x0; x -= 12) c.lineTo(x, barAt(x) + 2);
+    c.lineTo(S.x0, barAt(S.x0) + 2);
+    c.clip();
+    c.globalAlpha = 0.97;   // a ZIP fabric lets a little of the view through
+    c.drawImage(cloth, S.x0, S.y0);
+    c.restore();
+    // the bar, column by column, so it keeps the light of the photo at any height
+    const n = bar.naturalWidth, step = 2;
+    for (let i = 0; i < n; i += step) {
+      const x = S.x0 + i, y = barAt(x), w = Math.min(step, n - i);
+      c.fillStyle = "rgba(8, 5, 4, .16)";
+      c.fillRect(x, y + 7, w, 9); c.fillRect(x, y + 7, w, 5);
+      c.drawImage(bar, i, 0, w, bar.naturalHeight, x, y - 1, w + 0.4, bar.naturalHeight);
+    }
+  }
+  function sizePull() {
+    const k = clamp((pullPhoto.clientWidth * Math.min(devicePixelRatio || 1, 2)) / SCREEN.w, 1, 2);
+    pullCanvas.width = Math.round(SCREEN.w * k);
+    pullCanvas.height = Math.round(SCREEN.h * k);
+    drawPull();
+  }
+  // The motor: constant speed, like the real one, until it reaches the goal or someone presses stop.
+  function runMotor(now) {
+    if (pull.goal === null) return;
+    const dt = Math.min(50, now - pull.last); pull.last = now;
+    const d = pull.goal - pull.pos, move = dt / 3800;
+    pull.pos = Math.abs(d) <= move ? pull.goal : pull.pos + Math.sign(d) * move;
+    if (pull.pos === pull.goal) pull.goal = null;
+    drawPull();
+    if (pull.goal !== null) requestAnimationFrame(runMotor);
+  }
+  function motor(goal) {
+    if (reduceMotion) { pull.pos = goal; pull.goal = null; return drawPull(); }
+    const idle = pull.goal === null;
+    pull.goal = goal;
+    if (idle) { pull.last = performance.now(); requestAnimationFrame(runMotor); }
+  }
+  const setPull = (v) => { pull.goal = null; pull.pos = clamp(v, 0, 1); drawPull(); };
+  function loadPull() {
+    if (pull.ready) return;
+    pull.ready = true;
+    [["bar", "shufra-zip"], ["kafe", "shtof-kafe"], ["gri", "shtof-gri"], ["kuqe", "shtof-kuqe"]].forEach(([key, file]) => {
+      const im = new Image();
+      im.onload = () => { pull.imgs[key] = im; drawPull(); };
+      im.src = `assets/img/${file}.webp`;
+    });
+    sizePull();
+    addEventListener("resize", sizePull);
+  }
+  function initPull() {
+    const touched = () => { pull.moved = true; };
+    $("#pullUp").addEventListener("click", () => { touched(); motor(0); });
+    $("#pullDown").addEventListener("click", () => { touched(); motor(1); });
+    $("#pullStop").addEventListener("click", () => { touched(); pull.goal = null; });
+    $$("[data-fabric]").forEach((b) => b.addEventListener("click", () => {
+      touched();
+      pull.fabric = b.dataset.fabric;
+      $$("[data-fabric]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      if (pull.pos < 0.25 && pull.goal === null) motor(0.7); else drawPull();
+    }));
+    pullGrip.addEventListener("keydown", (e) => {
+      const to = { ArrowDown: pull.pos + 0.05, ArrowRight: pull.pos + 0.05, ArrowUp: pull.pos - 0.05, ArrowLeft: pull.pos - 0.05,
+                   PageDown: pull.pos + 0.25, PageUp: pull.pos - 0.25, Home: 0, End: 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); touched(); setPull(to);
+    });
+    // Drag the bar. With a mouse the whole photo works; on touch only the grip, so the page still scrolls.
+    const mid = (SCREEN.x0 + SCREEN.x1) / 2, a = SCREEN.up(mid), z = SCREEN.down(mid);
+    const at = (e) => { const r = pullPhoto.getBoundingClientRect(); return (((e.clientY - r.top) / r.height) * SCREEN.h - a) / (z - a); };
+    let grab = null;
+    pullPhoto.addEventListener("pointerdown", (e) => {
+      const onGrip = pullGrip.contains(e.target);
+      if (e.button || (e.pointerType !== "mouse" && !onGrip)) return;
+      e.preventDefault();
+      touched();
+      pull.goal = null;
+      grab = onGrip ? at(e) - pull.pos : 0;
+      if (!onGrip) setPull(at(e));
+      pullPhoto.setPointerCapture(e.pointerId);
+      pullPhoto.classList.add("is-held");
+      pullGrip.focus({ preventScroll: true });
+    });
+    pullPhoto.addEventListener("pointermove", (e) => { if (grab !== null) setPull(at(e) - grab); });
+    const drop = () => { grab = null; pullPhoto.classList.remove("is-held"); };
+    pullPhoto.addEventListener("pointerup", drop);
+    pullPhoto.addEventListener("pointercancel", drop);
+
+    if (!("IntersectionObserver" in window)) { loadPull(); return; }
+    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); loadPull(); } }, { rootMargin: "800px 0px" });
+    near.observe(pullPhoto);
+    // Once, the first time it is well in view, the screen comes part of the way down by itself.
+    const seen = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      setTimeout(() => { if (!pull.moved) motor(0.45); }, 500);
+    }, { threshold: 0.6 });
+    seen.observe($("#pullStage"));
+  }
+  drawPull();
+  initPull();
 
   /* ======================================================================
      Quote builder

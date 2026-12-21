@@ -70,11 +70,18 @@ window.LONI = {
     { img: "assets/img/mbyllje-alumin.webp",   sq: "Panele alumini", en: "Aluminium panels", product: "" }
   ],
 
-  // "20 years with you": the photo shown inside the big number, plus optional factory and team photos.
+  // "20 years with you": one large photo, then a row of finished jobs. A click opens that product's gallery.
+  // `product` is a product id; `pos` (optional) is the part of the photo to keep when it is cropped.
   story: {
-    collage: "assets/img/collage.webp",
-    factory: "",            // e.g. "assets/img/fabrika.webp"
-    team: ""                // e.g. "assets/img/ekipi.webp"
+    lead: { img: "assets/img/slide-3.webp", product: "slide", pos: "0% 50%",
+            sq: "Verandë me xhama slide, me furgonin e Lonit në oborr", en: "Glass veranda with sliding panels, the Loni van in the yard" },
+    work: [
+      { img: "assets/img/slide-2.webp",    product: "slide", sq: "Xhama slide",    en: "Sliding glass" },
+      { img: "assets/img/gijotine-2.webp", product: "gijot", sq: "Xhama gijotinë", en: "Guillotine glass" },
+      { img: "assets/img/zip-2.webp",      product: "zip",   sq: "ZIP perde",      en: "ZIP screen" },
+      { img: "assets/img/slide-1.webp",    product: "slide", sq: "Xhama slide",    en: "Sliding glass" }
+      // Add factory or team photos the same way, without `product`.
+    ]
   },
 
   // Certificates (from Loni's TÜV AUSTRIA, Inspecco and CE documents).

@@ -507,7 +507,7 @@
     const rv = shown($("#closureGrid"));
     $("#closureGrid").innerHTML = list.map((c, i) => `
       <li class="tile reveal${rv}" style="transition-delay:${i * 70}ms">
-        ${img(c.img, local(c), i === 0 ? "(max-width: 640px) 100vw, 40vw" : "(max-width: 640px) 100vw, 33vw")}
+        ${img(c.img, `${local(c)} · Loni Tenda`, i === 0 ? "(max-width: 640px) 100vw, 40vw" : "(max-width: 640px) 100vw, 33vw")}
         <div class="tile__cap"><h3>${esc(local(c))}</h3>
           ${c.product ? `<button type="button" class="tile__link" data-gallery="${c.product}">${esc(t("details"))}${ICON.arrow}</button>` : ""}</div>
       </li>`).join("");
@@ -539,6 +539,124 @@
     $("#work").innerHTML = (s.work || []).map((w) =>
       `<li>${photo(w, "(max-width: 760px) 82vw, 50vw")}<span>${esc(local(w))}</span></li>`).join("");
   }
+
+  /* ======================================================================
+     Inside the pergola: scrolling moves a 3D film. Frames and the position of
+     each part come from tools/pergola-3d.py (js/pergola-3d.js).
+     ====================================================================== */
+  function initInside() {
+    const root = $("#inside"), stage = $("#insideStage"), film = window.PERGOLA3D;
+    if (!film || reduceMotion || !("IntersectionObserver" in window)) return;   // the page starts with the still version
+    root.classList.remove("inside--still");
+    addEventListener("beforeprint", () => root.classList.add("inside--still"));
+    addEventListener("afterprint", () => { root.classList.remove("inside--still"); if (near) pick(); });
+    const canvas = $("#insideCanvas"), ctx = canvas.getContext("2d"), lines = $("#insideLines");
+    const steps = $$(".inside__steps li"), parts = $$("#insideParts li");
+    // Where each label sits on a wide screen (share of the stage; 0 = under the title), and the side its line leaves from.
+    const SPOT = { louvre: [0, 0.38, "r"], motor: [0.80, 0.13, "b"], frame: [0, 0.55, "r"], led: [0, 0.73, "r"], post: [0.84, 0.70, "l"] };
+    // Scroll position -> place in the film. The flat stretches leave time to read.
+    const MAP = [[0, 0], [0.05, 0], [0.17, 0.17], [0.23, 0.18], [0.40, 0.545], [0.70, 0.615], [0.88, 0.97], [0.93, 1], [1, 1]];
+    const HOLD = [0.40, 0.70];
+    const toFilm = (s) => { for (let i = 1; i < MAP.length; i++) { const [a, x] = MAP[i - 1], [b, y] = MAP[i]; if (s <= b) return x + ((s - a) / (b - a || 1)) * (y - x); } return 1; };
+    parts.forEach((li) => lines.insertAdjacentHTML("beforeend", `<path data-line="${li.dataset.part}" pathLength="1"/><circle data-dot="${li.dataset.part}" r="6"/>`));
+    let set = null, frames = [], pos = 0, goal = 0, running = false, near = false, drawn = "", flat = false;
+
+    // Where the film sits, in canvas pixels. It is never cropped into the pergola: spare room is filled from its plain edges.
+    function place(f) {
+      const W = canvas.width, H = canvas.height, css = stage.clientWidth / W;
+      if (set === "wide") { const k = Math.min(H / f.h, W / (f.w * 0.8)); return { k, ox: Math.max(0, (W - f.w * k) / 2), oy: (H - f.h * k) * 0.55, W, H, css }; }
+      const k = Math.min(Math.max(W / f.w, H / f.h), (W / f.w) * 1.1);
+      const mid = (172 + stage.clientHeight - 236) / 2 / css;   // between the title and the caption
+      return { k, ox: (W - f.w * k) / 2, oy: mid - f.h * k * 0.53, W, H, css };
+    }
+    function paint(im, f, { k, ox, oy, W, H }) {
+      const w = f.w * k, h = f.h * k, e = 6;
+      ctx.drawImage(im, ox, oy, w, h);
+      if (ox > 0) ctx.drawImage(im, 0, 0, e, f.h, 0, oy, ox + 1, h);
+      if (ox + w < W) ctx.drawImage(im, f.w - e, 0, e, f.h, ox + w - 1, oy, W - ox - w + 1, h);
+      if (oy > 0) ctx.drawImage(im, 0, 0, f.w, e, ox, 0, w, oy + 1);
+      if (oy + h < H) ctx.drawImage(im, 0, f.h - e, f.w, e, ox, oy + h - 1, w, H - oy - h + 1);
+    }
+    function pick() {
+      // A phone held sideways is too low for the film: it gets the still version.
+      flat = innerHeight < 480;
+      root.classList.toggle("inside--still", flat);
+      if (flat) { root.classList.remove("is-night"); return; }
+      const next = stage.clientWidth < stage.clientHeight ? "tall" : "wide";
+      const k = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.min(film[next].w, Math.round(stage.clientWidth * k)); canvas.height = Math.round(canvas.width * stage.clientHeight / stage.clientWidth);
+      drawn = "";
+      if (set !== next) { set = next; frames = []; if (near) load(); }
+      render();
+    }
+    // First a few frames spread over the film, then the ones between, so scrolling works early.
+    function load() {
+      const mine = set, n = film[mine].n, order = [], thrifty = navigator.connection && navigator.connection.saveData;
+      for (const gap of thrifty ? [8, 4] : [8, 4, 2, 1]) for (let i = 0; i < n; i += gap) if (!order.includes(i)) order.push(i);
+      if (!order.includes(n - 1)) order.splice(1, 0, n - 1);
+      const list = frames;
+      let at = 0;
+      const more = () => {
+        if (at >= order.length || mine !== set) return;
+        const i = order[at++], im = new Image();
+        im.onload = () => { list[i] = im; if (list === frames) { root.classList.add("is-live"); drawn = ""; render(); } more(); };
+        im.onerror = more;
+        im.src = `assets/pergola/${mine[0]}${String(i).padStart(2, "0")}.webp`;
+      };
+      for (let k = 0; k < 6; k++) more();
+    }
+    function render() {
+      const f = film[set]; if (!f || flat) return;
+      const T = toFilm(pos), want = Math.round(T * (f.n - 1));
+      let i = want;
+      for (let d = 0; d < f.n; d++) { if (frames[want - d]) { i = want - d; break; } if (frames[want + d]) { i = want + d; break; } }
+      const im = frames[i], spot = place(f), { k, ox, oy, css } = spot;
+      if (im && drawn !== set + i) { paint(im, f, spot); drawn = set + i; }
+      root.classList.toggle("is-night", T > 0.82);
+      const step = pos < 0.11 ? 0 : pos < 0.27 ? 1 : pos > 0.86 ? 3 : -1;
+      steps.forEach((li) => li.classList.toggle("is-on", Number(li.dataset.step) === step));
+      // The parts
+      const h = (pos - HOLD[0]) / (HOLD[1] - HOLD[0]), on = h > -0.04 && h < 1.0, one = set === "tall" || stage.clientWidth < 1100 || stage.clientWidth < stage.clientHeight * 1.5;   // room for one label at a time
+      const now = Math.min(parts.length - 1, Math.max(0, Math.floor(h * parts.length)));
+      const sw = stage.clientWidth, sh = stage.clientHeight, at = f.pts[want];
+      if (lines.dataset.size !== sw + "x" + sh) { lines.dataset.size = sw + "x" + sh; lines.setAttribute("viewBox", `0 0 ${sw} ${sh}`); }
+      parts.forEach((li, j) => {
+        const id = li.dataset.part, show = on && (one ? j === now : h * 5.5 > j - 0.1), line = lines.children[j * 2], dot = lines.children[j * 2 + 1];
+        li.classList.toggle("is-on", show); dot.classList.toggle("is-on", show); line.classList.toggle("is-on", show && !one);
+        if (!at || !show) return;
+        const x = (ox + at[id][0] * f.w * k) * css, y = (oy + at[id][1] * f.h * k) * css;
+        dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+        if (one) { li.style.left = li.style.top = li.style.bottom = ""; return; }
+        const [lx, ly, side] = SPOT[id], w = li.offsetWidth;
+        const L = Math.min(sw - w - 24, lx ? lx * sw : $("#insideTitle").offsetLeft), Y = Math.max(ly * sh, 98);
+        li.style.left = L + "px"; li.style.top = Y + "px"; li.style.bottom = "auto";
+        line.setAttribute("d", side === "b" ? `M${L + 4} ${Y + li.offsetHeight + 10}V${(Y + li.offsetHeight + 24).toFixed(1)}L${x} ${y}` : side === "r" ? `M${L + w - 6} ${Y + 14}h18L${x} ${y}` : `M${L - 10} ${Y + 14}h-18L${x} ${y}`);
+      });
+    }
+    // The film follows the scroll with a little weight, so a mouse wheel does not make it jump.
+    function tick() {
+      const d = goal - pos;
+      pos = Math.abs(d) < 0.0004 ? goal : pos + d * 0.16;
+      render();
+      if (pos !== goal) requestAnimationFrame(tick); else running = false;
+    }
+    function follow() {
+      if (flat) return;
+      const r = root.getBoundingClientRect(), span = r.height - stage.clientHeight;
+      goal = clamp(-r.top / span, 0, 1);
+      if ((r.bottom < -200 || r.top > innerHeight + 200)) { if (pos !== goal) { pos = goal; render(); } return; }
+      if (!running && goal !== pos) { running = true; requestAnimationFrame(tick); }
+    }
+    // Nothing is measured or loaded until the section comes near, so the page opens as fast as before.
+    new IntersectionObserver((es, o) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      o.disconnect(); near = true;
+      addEventListener("scroll", follow, { passive: true });
+      addEventListener("resize", () => { pick(); follow(); });
+      pick(); follow();
+    }, { rootMargin: "900px 0px" }).observe(root);
+  }
+  initInside();
 
   /* ======================================================================
      Pull the screen: a ZIP screen on a real photo. The numbers are measured on

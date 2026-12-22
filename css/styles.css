@@ -373,10 +373,58 @@ legend { padding: 0; }
 .more__list .card__cta { flex: none; color: #fff; }
 
 /* ==========================================================================
+   Inside the pergola: scroll film
+   ========================================================================== */
+.inside { position: relative; height: 520vh; background: #dedcd8; color: var(--black); --ink-now: #0c0c0d; }
+.inside__stage { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; }
+.inside__still, .inside canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.inside.is-live:not(.inside--still) .inside__still { visibility: hidden; }
+.inside.is-night:not(.inside--still) { color: #fff; }
+.inside__title { position: absolute; z-index: 2; left: max(var(--gutter), 4vw); top: calc(var(--header-h) + 3.5vh); transition: color .5s; }
+.inside__title em { display: block; transition: color .5s; }
+.is-night:not(.inside--still) .inside__title em { color: #ff8589; }
+.inside__steps li { position: absolute; z-index: 2; left: max(var(--gutter), 4vw); bottom: 9vh; width: min(300px, 80vw); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .45s, transform .45s var(--ease), visibility .45s, color .5s; }
+.inside__steps li.is-on { opacity: 1; visibility: visible; transform: none; }
+.inside h3 { font: 800 30px/1.05 var(--display); letter-spacing: -.015em; }
+.inside__steps p { text-wrap: balance; margin-top: 10px; font-size: 18px; line-height: 1.5; color: #45464b; transition: color .5s; }
+.is-night:not(.inside--still) .inside__steps p { color: #d5d8e0; }
+.inside__steps .btn { margin-top: 24px; }
+.inside__lines { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.inside__lines path { fill: none; stroke: var(--black); stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .55s var(--ease); }
+.inside__lines path.is-on { stroke-dashoffset: 0; }
+.inside__lines circle { fill: var(--red); stroke: #fff; stroke-width: 2.5; opacity: 0; transition: opacity .3s; }
+.inside__lines circle.is-on { opacity: 1; }
+.inside__parts li { position: absolute; z-index: 2; left: max(var(--gutter), 4vw); bottom: 9vh; width: 232px; opacity: 0; visibility: hidden; transition: opacity .45s .15s, visibility .45s; }
+.inside__parts li.is-on { opacity: 1; visibility: visible; }
+.inside__parts h3 { font-size: 24px; }
+.inside__parts p { margin-top: 6px; font-size: 15.5px; line-height: 1.45; color: #45464b; }
+.inside__note { position: absolute; z-index: 2; right: var(--gutter); bottom: 22px; font-size: 13px; color: #55565b; transition: color .5s; }
+.is-night:not(.inside--still) .inside__note { color: #c3c8d4; }
+@media (max-aspect-ratio: 1/1) {
+  .inside { height: 560vh; }
+  .inside__title { top: calc(var(--header-h) + 14px); }
+  .inside__steps li, .inside__parts li { left: var(--gutter) !important; top: auto !important; bottom: calc(132px + env(safe-area-inset-bottom)); width: calc(100% - 2 * var(--gutter)); max-width: 460px; }
+  .inside h3, .inside__parts h3 { font-size: 28px; }
+  .inside__steps p, .inside__parts p { margin-top: 8px; font-size: 17px; }
+  .inside__steps .btn { display: none; }   /* the dock below already has it */
+  .inside__note { left: var(--gutter); right: auto; bottom: calc(98px + env(safe-area-inset-bottom)); font-size: 12px; }
+  @media (max-width: 350px) { .inside__steps li, .inside__parts li { bottom: 146px !important; } }
+}
+/* No film (reduced motion, print, no script): the open pergola with its parts listed */
+.inside--still { height: auto; padding-bottom: 60px; }
+.inside--still .inside__stage { position: static; height: auto; overflow: visible; padding: 0 var(--gutter); }
+.inside--still .inside__still { position: static; width: 100vw; max-width: none; height: auto; margin: 0 calc(-1 * var(--gutter)) 24px; }
+.inside--still .inside__parts { margin-top: 36px; }
+.inside--still canvas, .inside--still .inside__lines, .inside--still .inside__steps { display: none; }
+.inside--still .inside__title, .inside--still .inside__note { position: static; }
+.inside--still .inside__parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; margin-bottom: 24px; }
+.inside--still .inside__parts li { position: static; width: auto; opacity: 1; visibility: visible; }
+
+/* ==========================================================================
    Pull the screen
    ========================================================================== */
 .pull { background: var(--black); padding: 0 0 clamp(80px, 9vw, 130px); }
-.pull__grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: clamp(32px, 4.5vw, 72px); align-items: center; padding-left: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter))); }
+.pull__grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: clamp(32px, 4.5vw, 72px); align-items: center; padding-left: max(var(--gutter), 4vw); }
 .pull .h2 { font-size: clamp(42px, 4.9vw, 72px); }
 .pull .h2 em { display: block; }
 .pull .lead { color: var(--muted); }

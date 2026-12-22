@@ -173,6 +173,30 @@
       </div>
     </section>
 
+    <!-- Inside the pergola: a 3D film moved by the scroll (frames made by tools/pergola-3d.py) -->
+    <section class="inside inside--still" id="inside" aria-labelledby="insideTitle">
+      <div class="inside__stage" id="insideStage">
+        <img class="inside__still" src="assets/pergola/w34.webp" width="1600" height="1000" loading="lazy" decoding="async" data-i18n-attr="alt:inside.alt" alt="Pergola bioklimatike e zbërthyer: lamelat, motori, korniza, ndriçimi LED dhe shtyllat" />
+        <canvas id="insideCanvas" aria-hidden="true"></canvas>
+        <h2 class="h2 inside__title" id="insideTitle" data-i18n-html="inside.title">Brenda <em>pergolës</em></h2>
+        <ol class="inside__steps">
+          <li data-step="0"><h3 data-i18n="inside.s1">Lamelat mbyllen</h3><p data-i18n="inside.d1">Hije kur dielli djeg, mbrojtje kur bie shi.</p></li>
+          <li data-step="1"><h3 data-i18n="inside.s2">Lamelat hapen</h3><p data-i18n="inside.d2">Ju vendosni sa dritë dhe ajër hyn, me telekomandë.</p></li>
+          <li data-step="3"><h3 data-i18n="inside.s3">Bie mbrëmja</h3><p data-i18n="inside.d3">Ndriçimi LED është i integruar në strukturë.</p>
+            <button type="button" class="btn btn--red btn--lg" data-quote="pergola"><span data-i18n="inside.cta">Kërkoni ofertë për pergola</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></li>
+        </ol>
+        <svg class="inside__lines" id="insideLines" aria-hidden="true"></svg>
+        <ul class="inside__parts" id="insideParts">
+          <li data-part="louvre"><h3 data-i18n="inside.p1">Lamelat</h3><p data-i18n="inside.p1d">Prej alumini, rrotullohen me telekomandë.</p></li>
+          <li data-part="motor"><h3 data-i18n="inside.p2">Motori</h3><p data-i18n="inside.p2d">SOMFY ose BECKER, sipas dëshirës.</p></li>
+          <li data-part="frame"><h3 data-i18n="inside.p3">Korniza</h3><p data-i18n="inside.p3d">Alumin i ekstruduar 6065, i ngjyrosur në fabrikë.</p></li>
+          <li data-part="led"><h3 data-i18n="inside.p4">Drita LED</h3><p data-i18n="inside.p4d">E integruar në strukturë, për mbrëmjet jashtë.</p></li>
+          <li data-part="post"><h3 data-i18n="inside.p5">Shtyllat</h3><p data-i18n="inside.p5d">Sipas përmasave tuaja, standard në RAL 7016.</p></li>
+        </ul>
+        <p class="inside__note" data-i18n="inside.note">Vizualizim 3D i thjeshtuar. Profilet reale ndryshojnë në detaje.</p>
+      </div>
+    </section>
+
     <!-- Pull the screen: the ZIP screen moves on a real photo (fabric built by tools/zip-screen.py) -->
     <section class="pull" id="pull" aria-labelledby="pullTitle">
       <div class="pull__grid">
@@ -471,6 +495,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/pergola-3d.js"></script>
   <script src="js/image-sizes.js"></script>
   <script src="js/draw.js"></script>
   <script src="js/main.js"></script>

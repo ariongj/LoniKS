@@ -2,13 +2,14 @@
 
 Website for [Loni Tenda](https://loni-ks.com/) ([@tenda.loni](https://www.instagram.com/tenda.loni/)), a maker of bioclimatic pergolas, glass roofs, guillotine and sliding glass, ZIP screens and awnings in Davidovc, Shtime, Kosovo. +20 years, certified ISO 9001, 14001, 45001 (TÜV AUSTRIA), factory production control 2+ (Inspecco) and CE.
 
-A fast, single-page site with no build step and no dependencies. It is in **Albanian** by default, with an **English** toggle (the choice is remembered). All photos, renders and technical data come from Loni's 2026 catalogue.
+A fast, single-page site with no build step and no dependencies. It is in **Albanian** by default, with an **English** toggle (the choice is remembered). All photos and technical data come from Loni's 2026 catalogue; the 3D film is made for this site.
 
 **Live:** https://ariongj.github.io/LoniKS/
 
 ## What makes it different
 
 - **Photos that open like louvres.** The hero shows images from Loni's catalogue (the two sharp enough for full screen; add more in `hero` once there are photos at least 1600 px wide). Each new photo is sliced into horizontal slats that turn open, the way a bioclimatic roof does. It plays on its own and can be swiped on phones. The loader opens the same way.
+- **Inside the pergola.** Scrolling opens the louvres, takes the pergola apart so each part can be read (louvres, motor, frame, LED, posts), then puts it back together as evening falls. The film is rendered in 3D from a simplified model after the catalogue's render, and the page says so. Phones get their own upright version. Visitors who prefer less motion get the open pergola as one picture with the parts listed.
 - **The pergola in six configurations.** Standard, double, modular and the three wall-mounted versions, using the catalogue's product renders on a studio backdrop, next to the real specs. Browse with the tabs, the arrows or a swipe.
 - **Product viewer.** Every product with photos opens a gallery with its installation photos and technical renders, and the specs from the catalogue (sizes, glass, motors, fabric, warranties), plus a button that loads that product into the quote builder. Photos can be swiped on phones.
 - **What it's made of.** Under the intro: aluminium, glass, fabric, and motors & LED, each with the facts from the catalogue.
@@ -19,7 +20,7 @@ A fast, single-page site with no build step and no dependencies. It is in **Alba
 ## Quality checks
 
 - Accessibility: 0 violations in an axe-core audit (WCAG 2.1 A/AA and best practices), in both languages, on desktop and mobile. Keyboard friendly, and motion switches off for people who ask their device for reduced motion.
-- Lighthouse, median of three runs on a local server set up like GitHub Pages (HTTP/2, compressed): mobile 96 performance / 100 accessibility / 100 best practices / 100 SEO, desktop 99 / 100 / 100 / 100. Mobile Core Web Vitals in the lab: LCP 2.4 s, CLS 0, TBT 96 ms; the slowest tap (switching language) answers in about 150 ms on a phone slowed 4×.
+- Lighthouse, median of three runs on a local server set up like GitHub Pages (HTTP/2, compressed): mobile 96 performance / 100 accessibility / 100 best practices / 100 SEO, desktop 99 / 100 / 100 / 100. Mobile Core Web Vitals in the lab: LCP 2.4 s, CLS 0, TBT 60 ms; the slowest tap (switching language) answers in about 150 ms on a phone slowed 4×.
 - The page paints the hero first and builds the sections below it one frame later, so the headline shows sooner on slow phones; switching language works the same way.
 - Fonts (Archivo, Manrope, Instrument Serif, IBM Plex Mono; all SIL Open Font License) are served with the site from `assets/fonts/`, so nothing loads from another server except the Google Map.
 - Checked at 1920, 1440, 1280, 1024, 768, 390, 360 and 320 px in both languages: no sideways scrolling, no clipped or overlapping text, no console errors. HTML validated with html-validate.
@@ -125,10 +126,13 @@ js/config.js      company details, photos, products, quote options
 js/i18n.js        English text + runtime strings
 js/draw.js        the quote builder's technical plan
 js/image-sizes.js width and height of each photo (made by tools/image-sizes.py)
+js/pergola-3d.js  size of the 3D film and where each part is in it (made by tools/pergola-pack.py)
 js/main.js        everything else
 assets/img/       photos and renders (WebP, full + 960 px)
+assets/pergola/   frames of the 3D film: w00-w63 for computers, t00-t39 for phones
 assets/fonts/     the four typefaces (WOFF2, Latin subset)
-tools/            image-sizes.py, set-domain.py, and zip-screen.py (fabric and bar for "Uleni perden")
+tools/            image-sizes.py, set-domain.py, and zip-screen.py (fabric and bar for "Uleni perden"),
+                  pergola-3d.py (the Blender model and film) and pergola-pack.py (frames to WebP)
 pergola/, gijot/, na-kontakto/, ...   forwarding pages for the old site's addresses
 ```
 
@@ -136,7 +140,9 @@ pergola/, gijot/, na-kontakto/, ...   forwarding pages for the old site's addres
 
 Open the site through any static server, e.g. `python3 -m http.server`, then visit http://localhost:8000.
 
-It's published with GitHub Pages from the `gh-pages` branch: https://ariongj.github.io/LoniKS/. `.nojekyll` is included so files are served as-is. ### Moving to loni-ks.com
+It's published with GitHub Pages from the `gh-pages` branch: https://ariongj.github.io/LoniKS/. `.nojekyll` is included so files are served as-is.
+
+### Moving to loni-ks.com
 
 ```sh
 python3 tools/set-domain.py https://loni-ks.com/

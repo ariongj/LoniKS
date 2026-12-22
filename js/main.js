@@ -177,13 +177,14 @@
     ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
+      // Everything is read before anything is written, so the browser lays the page out once.
       const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      header.classList.toggle("is-scrolled", y > 30);
-      progressFill.style.transform = `scaleX(${max > 0 ? clamp(y / max, 0, 1) : 0})`;
       const offer = $("#offer").getBoundingClientRect();
-      dock.classList.toggle("is-on", y > innerHeight * 0.7 && !(offer.top < innerHeight && offer.bottom > innerHeight * 0.4));
       lightManifesto();
       parallax();
+      header.classList.toggle("is-scrolled", y > 30);
+      progressFill.style.transform = `scaleX(${max > 0 ? clamp(y / max, 0, 1) : 0})`;
+      dock.classList.toggle("is-on", y > innerHeight * 0.7 && !(offer.top < innerHeight && offer.bottom > innerHeight * 0.4));
     });
   }
   addEventListener("scroll", onScroll, { passive: true });
@@ -205,6 +206,7 @@
   function splitManifesto() {
     if (manifesto.dataset.sq === undefined) manifesto.dataset.sq = manifesto.textContent;
     const text = lang === "sq" ? manifesto.dataset.sq : EN["intro.text"];
+    manifesto.lit = -1;
     manifesto.innerHTML = text.split(/\s+/).map((w) => `<span>${esc(w)}</span>`).join(" ");
     lightManifesto();
   }
@@ -214,6 +216,8 @@
     const r = manifesto.getBoundingClientRect();
     const p = reduceMotion ? 1 : clamp((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.3), 0, 1);
     const n = Math.round(p * words.length);
+    if (n === manifesto.lit) return;
+    manifesto.lit = n;
     for (let i = 0; i < words.length; i++) words[i].classList.toggle("on", i < n);
   }
 
@@ -224,6 +228,7 @@
   const heroMedia = $("#heroMedia"), heroImg = $("#heroImg"), heroSlats = $("#heroSlats");
   const sizes = {};
   let current = 0, busy = false, timer = 0, paused = false;
+  const held = new Set();         // why it is paused: keyboard focus, hidden tab, scrolled past
   const SLIDE_MS = 4500;          // time each photo stays; the progress bar and zoom follow it
   const SLAT_MS = 700, SLAT_STAGGER = 35;
 
@@ -308,7 +313,11 @@
     clearTimeout(timer);
     if (!paused && !reduceMotion && slides.length > 1) timer = setTimeout(() => show(current + 1), SLIDE_MS);
   }
-  function pause(p) { paused = p; restartBar(); schedule(); }
+  function pause(why, on) {
+    if (on) held.add(why); else held.delete(why);
+    if (paused === held.size > 0) return;
+    paused = held.size > 0; restartBar(); schedule();
+  }
 
   if (slides.length) {
     $(".hero").style.setProperty("--slide", `${SLIDE_MS}ms`);
@@ -319,9 +328,10 @@
     $("#heroPrev").addEventListener("click", () => show(current - 1));
     $("#heroNext").addEventListener("click", () => show(current + 1));
     const hero = $(".hero");
-    hero.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pause(true); });
-    hero.addEventListener("focusout", () => { if (paused) pause(false); });
-    document.addEventListener("visibilitychange", () => pause(document.hidden));
+    hero.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pause("focus", true); });
+    hero.addEventListener("focusout", () => pause("focus", false));
+    document.addEventListener("visibilitychange", () => pause("tab", document.hidden));
+    if ("IntersectionObserver" in window) new IntersectionObserver((es) => pause("away", !es[es.length - 1].isIntersecting)).observe(hero);
     swipe(hero, (dir) => show(current + dir));
   } else $(".hero").classList.add("is-empty");
 
@@ -546,11 +556,11 @@
      ====================================================================== */
   function initInside() {
     const root = $("#inside"), stage = $("#insideStage"), film = window.PERGOLA3D;
-    if (!film || reduceMotion || !("IntersectionObserver" in window)) return;   // the page starts with the still version
+    if (!film || reduceMotion || !("IntersectionObserver" in window) || !window.createImageBitmap) return;   // the page starts with the still version
     root.classList.remove("inside--still");
     addEventListener("beforeprint", () => root.classList.add("inside--still"));
     addEventListener("afterprint", () => { root.classList.remove("inside--still"); if (near) pick(); });
-    const canvas = $("#insideCanvas"), ctx = canvas.getContext("2d"), lines = $("#insideLines");
+    const canvas = $("#insideCanvas"), ctx = canvas.getContext("2d", { alpha: false }), lines = $("#insideLines");
     const steps = $$(".inside__steps li"), parts = $$("#insideParts li");
     // Where each label sits on a wide screen (share of the stage; 0 = under the title), and the side its line leaves from.
     const SPOT = { louvre: [0, 0.38, "r"], motor: [0.80, 0.13, "b"], frame: [0, 0.55, "r"], led: [0, 0.73, "r"], post: [0.84, 0.70, "l"] };
@@ -559,92 +569,140 @@
     const HOLD = [0.40, 0.70];
     const toFilm = (s) => { for (let i = 1; i < MAP.length; i++) { const [a, x] = MAP[i - 1], [b, y] = MAP[i]; if (s <= b) return x + ((s - a) / (b - a || 1)) * (y - x); } return 1; };
     parts.forEach((li) => lines.insertAdjacentHTML("beforeend", `<path data-line="${li.dataset.part}" pathLength="1"/><circle data-dot="${li.dataset.part}" r="6"/>`));
-    let set = null, frames = [], pos = 0, goal = 0, running = false, near = false, drawn = "", flat = false;
+    let set = null, f = null, g = null, pos = 0, goal = 0, last = 0, running = false, near = false, flat = false, drawn = -1, state = "";
 
-    // Where the film sits, in canvas pixels. It is never cropped into the pergola: spare room is filled from its plain edges.
-    function place(f) {
-      const W = canvas.width, H = canvas.height, css = stage.clientWidth / W;
-      if (set === "wide") { const k = Math.min(H / f.h, W / (f.w * 0.8)); return { k, ox: Math.max(0, (W - f.w * k) / 2), oy: (H - f.h * k) * 0.55, W, H, css }; }
-      const k = Math.min(Math.max(W / f.w, H / f.h), (W / f.w) * 1.1);
-      const mid = (172 + stage.clientHeight - 236) / 2 / css;   // between the title and the caption
-      return { k, ox: (W - f.w * k) / 2, oy: mid - f.h * k * 0.53, W, H, css };
+    // Sizes are read once here, never while scrolling. The film is not cropped into the
+    // pergola: spare room around it is filled from its plain edges.
+    function pick() {
+      // A phone held sideways is too low for the film: it gets the still version.
+      flat = innerHeight < 480;
+      root.classList.toggle("inside--still", flat);
+      if (flat) { root.classList.remove("is-night"); release(); return; }
+      const sw = stage.clientWidth, sh = stage.clientHeight, next = sw < sh ? "tall" : "wide";
+      f = film[next];
+      const W = Math.min(f.w, Math.round(sw * Math.min(devicePixelRatio || 1, 2))), H = Math.round(W * sh / sw), css = sw / W;
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      let k, ox, oy;
+      if (next === "wide") { k = Math.min(H / f.h, W / (f.w * 0.8)); ox = Math.max(0, (W - f.w * k) / 2); oy = (H - f.h * k) * 0.55; }
+      else { k = Math.min(Math.max(W / f.w, H / f.h), (W / f.w) * 1.1); ox = (W - f.w * k) / 2; oy = (172 + sh - 236) / 2 / css - f.h * k * 0.53; }   // between the title and the caption
+      g = { W, H, css, k, ox, oy, sw, sh, one: next === "tall" || sw < 1100 || sw < sh * 1.5, left: $("#insideTitle").offsetLeft };   // one: room for one label at a time
+      lines.setAttribute("viewBox", `0 0 ${sw} ${sh}`);
+      drawn = -1; state = "";
+      if (set !== next) { release(true); set = next; load(); } else unpack();
+      render();
     }
-    function paint(im, f, { k, ox, oy, W, H }) {
-      const w = f.w * k, h = f.h * k, e = 6;
+    function paint(im) {
+      const { k, ox, oy, W, H } = g, w = f.w * k, h = f.h * k, e = 6;
       ctx.drawImage(im, ox, oy, w, h);
       if (ox > 0) ctx.drawImage(im, 0, 0, e, f.h, 0, oy, ox + 1, h);
       if (ox + w < W) ctx.drawImage(im, f.w - e, 0, e, f.h, ox + w - 1, oy, W - ox - w + 1, h);
       if (oy > 0) ctx.drawImage(im, 0, 0, f.w, e, ox, 0, w, oy + 1);
       if (oy + h < H) ctx.drawImage(im, 0, f.h - e, f.w, e, ox, oy + h - 1, w, H - oy - h + 1);
     }
-    function pick() {
-      // A phone held sideways is too low for the film: it gets the still version.
-      flat = innerHeight < 480;
-      root.classList.toggle("inside--still", flat);
-      if (flat) { root.classList.remove("is-night"); return; }
-      const next = stage.clientWidth < stage.clientHeight ? "tall" : "wide";
-      const k = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = Math.min(film[next].w, Math.round(stage.clientWidth * k)); canvas.height = Math.round(canvas.width * stage.clientHeight / stage.clientWidth);
-      drawn = "";
-      if (set !== next) { set = next; frames = []; if (near) load(); }
-      render();
+
+    // The files stay compressed in memory. The few frames around the scroll position are
+    // unpacked ahead of time, off the main thread, so drawing one costs almost nothing.
+    let files = [], round = 0;
+    const open = new Map(), opening = new Set();
+    const at = (p) => Math.round(toFilm(p) * (f.n - 1));
+    const key = (i) => i % 16 === 0 || i === f.n - 1;                 // these stay open
+    function release(all) {
+      for (const [i, im] of open) if (all || !key(i)) { im.close(); open.delete(i); }
+      if (all) { files = []; round++; opening.clear(); }
     }
     // First a few frames spread over the film, then the ones between, so scrolling works early.
     function load() {
-      const mine = set, n = film[mine].n, order = [], thrifty = navigator.connection && navigator.connection.saveData;
-      for (const gap of thrifty ? [8, 4] : [8, 4, 2, 1]) for (let i = 0; i < n; i += gap) if (!order.includes(i)) order.push(i);
-      if (!order.includes(n - 1)) order.splice(1, 0, n - 1);
-      const list = frames;
-      let at = 0;
-      const more = () => {
-        if (at >= order.length || mine !== set) return;
-        const i = order[at++], im = new Image();
-        im.onload = () => { list[i] = im; if (list === frames) { root.classList.add("is-live"); drawn = ""; render(); } more(); };
-        im.onerror = more;
-        im.src = `assets/pergola/${mine[0]}${String(i).padStart(2, "0")}.webp`;
+      const mine = round, name = set[0], n = f.n, order = [], thrifty = navigator.connection && navigator.connection.saveData;
+      for (const gap of thrifty ? [16, 8, 4] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += gap) if (!order.includes(i)) order.push(i);
+      if (!order.includes(n - 1)) order.push(n - 1);
+      let j = 0;
+      const more = async () => {
+        while (j < order.length && mine === round) {
+          const i = order[j++];
+          try {
+            const r = await fetch(`assets/pergola/${name}${String(i).padStart(3, "0")}.webp`);
+            if (!r.ok) continue;
+            const file = await r.blob();
+            if (mine === round) { files[i] = file; unpack(); }
+          } catch (e) { /* the nearest frame stands in for a missing one */ }
+        }
       };
       for (let k = 0; k < 6; k++) more();
     }
+    function unpack() {
+      if (flat) return;
+      const here = at(pos), there = at(goal), dir = there < here ? -1 : 1, far = Math.abs(there - here);
+      const want = [], gap = Math.max(1, Math.ceil(far / 8));
+      for (let d = 0; d <= far; d += gap) want.push(here + d * dir);     // the way to where the scroll is going
+      for (let d = 1; d <= 8; d++) want.push(there + d * dir);           // and a little further
+      for (let d = 1; d <= 4; d++) want.push(here - d * dir);
+      for (let i = 0; i < f.n; i++) if (key(i)) want.push(i);                   // always something close to show
+      for (const [i, im] of open) if (!key(i) && Math.min(Math.abs(i - here), Math.abs(i - there)) > 10 && !want.includes(i)) { im.close(); open.delete(i); }
+      for (const i of want) {
+        if (opening.size >= 3) return;
+        if (!files[i] || open.has(i) || opening.has(i)) continue;
+        const mine = round;
+        opening.add(i);
+        createImageBitmap(files[i]).then((im) => {
+          if (mine !== round) return im.close();
+          opening.delete(i); open.set(i, im);
+          root.classList.add("is-live");
+          if (!running) render();
+          unpack();
+        }, () => { if (mine === round) { opening.delete(i); files[i] = null; } });
+      }
+    }
+
     function render() {
-      const f = film[set]; if (!f || flat) return;
+      if (!f || flat) return;
       const T = toFilm(pos), want = Math.round(T * (f.n - 1));
-      let i = want;
-      for (let d = 0; d < f.n; d++) { if (frames[want - d]) { i = want - d; break; } if (frames[want + d]) { i = want + d; break; } }
-      const im = frames[i], spot = place(f), { k, ox, oy, css } = spot;
-      if (im && drawn !== set + i) { paint(im, f, spot); drawn = set + i; }
-      root.classList.toggle("is-night", T > 0.82);
+      let best = -1;
+      for (const i of open.keys()) if (best < 0 || Math.abs(i - want) < Math.abs(best - want)) best = i;
+      if (best >= 0 && best !== drawn) { paint(open.get(best)); drawn = best; }
+      const h = (pos - HOLD[0]) / (HOLD[1] - HOLD[0]), on = h > -0.04 && h < 1;
       const step = pos < 0.11 ? 0 : pos < 0.27 ? 1 : pos > 0.86 ? 3 : -1;
-      steps.forEach((li) => li.classList.toggle("is-on", Number(li.dataset.step) === step));
-      // The parts
-      const h = (pos - HOLD[0]) / (HOLD[1] - HOLD[0]), on = h > -0.04 && h < 1.0, one = set === "tall" || stage.clientWidth < 1100 || stage.clientWidth < stage.clientHeight * 1.5;   // room for one label at a time
-      const now = Math.min(parts.length - 1, Math.max(0, Math.floor(h * parts.length)));
-      const sw = stage.clientWidth, sh = stage.clientHeight, at = f.pts[want];
-      if (lines.dataset.size !== sw + "x" + sh) { lines.dataset.size = sw + "x" + sh; lines.setAttribute("viewBox", `0 0 ${sw} ${sh}`); }
+      const now = !on ? 0 : g.one ? clamp(Math.floor(h * parts.length), 0, parts.length - 1) + 1 : clamp(Math.floor(h * 5.5 + 0.1) + 1, 0, parts.length);
+      const next = [T > 0.82, step, on, now, document.documentElement.lang].join();
+      const changed = next !== state;
+      if (changed) {
+        state = next;
+        root.classList.toggle("is-night", T > 0.82);
+        steps.forEach((li) => li.classList.toggle("is-on", Number(li.dataset.step) === step));
+        parts.forEach((li, j) => {
+          const show = on && (g.one ? j === now - 1 : j < now), line = lines.children[j * 2], dot = lines.children[j * 2 + 1];
+          li.classList.toggle("is-on", show); dot.classList.toggle("is-on", show); line.classList.toggle("is-on", show && !g.one);
+          if (g.one) { li.style.left = li.style.top = li.style.bottom = ""; return; }
+          const [lx, ly, side] = SPOT[li.dataset.part], w = li.offsetWidth, tall = li.offsetHeight;
+          const L = Math.min(g.sw - w - 24, lx ? lx * g.sw : g.left), Y = Math.max(ly * g.sh, 98);
+          li.style.left = L + "px"; li.style.top = Y + "px"; li.style.bottom = "auto";
+          line.from = side === "b" ? `M${L + 4} ${Y + tall + 10}V${Y + tall + 24}L` : side === "r" ? `M${L + w - 6} ${Y + 14}h18L` : `M${L - 10} ${Y + 14}h-18L`;
+        });
+      }
+      // The labels point at the frame that is on screen
+      const spot = f.pts[drawn < 0 ? want : drawn];
+      if (!on || !spot) return;
       parts.forEach((li, j) => {
-        const id = li.dataset.part, show = on && (one ? j === now : h * 5.5 > j - 0.1), line = lines.children[j * 2], dot = lines.children[j * 2 + 1];
-        li.classList.toggle("is-on", show); dot.classList.toggle("is-on", show); line.classList.toggle("is-on", show && !one);
-        if (!at || !show) return;
-        const x = (ox + at[id][0] * f.w * k) * css, y = (oy + at[id][1] * f.h * k) * css;
+        if (!(g.one ? j === now - 1 : j < now)) return;
+        const [px, py] = spot[li.dataset.part], line = lines.children[j * 2], dot = lines.children[j * 2 + 1];
+        const x = ((g.ox + px * f.w * g.k) * g.css).toFixed(1), y = ((g.oy + py * f.h * g.k) * g.css).toFixed(1);
         dot.setAttribute("cx", x); dot.setAttribute("cy", y);
-        if (one) { li.style.left = li.style.top = li.style.bottom = ""; return; }
-        const [lx, ly, side] = SPOT[id], w = li.offsetWidth;
-        const L = Math.min(sw - w - 24, lx ? lx * sw : $("#insideTitle").offsetLeft), Y = Math.max(ly * sh, 98);
-        li.style.left = L + "px"; li.style.top = Y + "px"; li.style.bottom = "auto";
-        line.setAttribute("d", side === "b" ? `M${L + 4} ${Y + li.offsetHeight + 10}V${(Y + li.offsetHeight + 24).toFixed(1)}L${x} ${y}` : side === "r" ? `M${L + w - 6} ${Y + 14}h18L${x} ${y}` : `M${L - 10} ${Y + 14}h-18L${x} ${y}`);
+        if (!g.one) line.setAttribute("d", line.from + x + " " + y);
       });
     }
-    // The film follows the scroll with a little weight, so a mouse wheel does not make it jump.
-    function tick() {
-      const d = goal - pos;
-      pos = Math.abs(d) < 0.0004 ? goal : pos + d * 0.16;
-      render();
-      if (pos !== goal) requestAnimationFrame(tick); else running = false;
+    // The film follows the scroll with a little weight, so a mouse wheel does not make it
+    // jump. Timed by the clock, so it feels the same on 60 and 120 Hz screens.
+    function tick(time) {
+      const dt = Math.min(64, last ? time - last : 16.7), d = goal - pos;
+      last = time;
+      pos = Math.abs(d) < 0.0004 ? goal : pos + d * (1 - Math.exp(-dt / 95));
+      unpack(); render();
+      if (pos !== goal) requestAnimationFrame(tick); else { running = false; last = 0; }
     }
     function follow() {
       if (flat) return;
-      const r = root.getBoundingClientRect(), span = r.height - stage.clientHeight;
-      goal = clamp(-r.top / span, 0, 1);
-      if ((r.bottom < -200 || r.top > innerHeight + 200)) { if (pos !== goal) { pos = goal; render(); } return; }
+      const r = root.getBoundingClientRect(), away = r.bottom < -200 || r.top > innerHeight + 900;
+      goal = clamp(-r.top / (r.height - g.sh), 0, 1);
+      if (away) { if (pos !== goal) { pos = goal; render(); release(); } return; }
       if (!running && goal !== pos) { running = true; requestAnimationFrame(tick); }
     }
     // Nothing is measured or loaded until the section comes near, so the page opens as fast as before.
@@ -698,16 +756,21 @@
     c.drawImage(cloth, S.x0, S.y0);
     c.restore();
     // the bar, column by column, so it keeps the light of the photo at any height
-    const n = bar.naturalWidth, step = 2;
+    const n = bar.naturalWidth, step = 4;
+    c.fillStyle = "rgba(8, 5, 4, .16)";
+    for (const deep of [16, 12]) {   // its shadow
+      c.beginPath();
+      for (let i = 0; i <= n; i += 24) c.lineTo(S.x0 + Math.min(i, n), barAt(S.x0 + Math.min(i, n)) + 7);
+      for (let i = n; i >= 0; i -= 24) c.lineTo(S.x0 + i, barAt(S.x0 + i) + deep);
+      c.fill();
+    }
     for (let i = 0; i < n; i += step) {
       const x = S.x0 + i, y = barAt(x), w = Math.min(step, n - i);
-      c.fillStyle = "rgba(8, 5, 4, .16)";
-      c.fillRect(x, y + 7, w, 9); c.fillRect(x, y + 7, w, 5);
       c.drawImage(bar, i, 0, w, bar.naturalHeight, x, y - 1, w + 0.4, bar.naturalHeight);
     }
   }
   function sizePull() {
-    const k = clamp((pullPhoto.clientWidth * Math.min(devicePixelRatio || 1, 2)) / SCREEN.w, 1, 2);
+    const k = clamp((pullPhoto.clientWidth * Math.min(devicePixelRatio || 1, 2)) / SCREEN.w, 0.6, 2);
     pullCanvas.width = Math.round(SCREEN.w * k);
     pullCanvas.height = Math.round(SCREEN.h * k);
     drawPull();
@@ -779,6 +842,10 @@
     pullPhoto.addEventListener("pointercancel", drop);
 
     if (!("IntersectionObserver" in window)) { loadPull(); return; }
+    // Scrolled past while the motor runs: it is simply there, nothing keeps drawing out of sight.
+    new IntersectionObserver((es) => {
+      if (!es[es.length - 1].isIntersecting && pull.goal !== null) setPull(pull.goal);
+    }).observe(pullPhoto);
     const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); loadPull(); } }, { rootMargin: "800px 0px" });
     near.observe(pullPhoto);
     // Once, the first time it is well in view, the screen comes part of the way down by itself.
@@ -1035,8 +1102,12 @@
       map.insertAdjacentHTML("beforeend", `<iframe title="Google Maps · ${esc(place)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(mapsQuery)}&z=13&output=embed"></iframe>`);
     };
     if ("IntersectionObserver" in window) {
-      const mo = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { load(); mo.disconnect(); } }, { rootMargin: "400px" });
+      // The map is a whole page of its own: it loads when the scrolling pauses, so it never makes it stutter.
+      let rest = 0, close = false;
+      const settle = () => { clearTimeout(rest); if (close) rest = setTimeout(() => { load(); mo.disconnect(); removeEventListener("scroll", settle); }, 250); };
+      const mo = new IntersectionObserver((es) => { close = es[es.length - 1].isIntersecting; settle(); }, { rootMargin: "400px" });
       mo.observe(map);
+      addEventListener("scroll", settle, { passive: true });
     } else load();
   }
 

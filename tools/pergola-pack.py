@@ -9,13 +9,15 @@ from PIL import Image
 src, root = Path(sys.argv[1]), Path(__file__).resolve().parent.parent
 out = root / "assets" / "pergola"
 out.mkdir(exist_ok=True)
+for old in out.glob("*.webp"):
+    old.unlink()
 film, total = {}, 0
 for name in ("wide", "tall"):
-    files = sorted((src / name).glob("f[0-9][0-9].png"))
+    files = sorted((src / name).glob("f*.png"), key=lambda f: int(f.stem[1:]))
     pts = json.loads((src / name / "pts.json").read_text())
     for f in files:
         im = Image.open(f).convert("RGB")
-        to = out / f"{name[0]}{f.stem[1:]}.webp"
+        to = out / f"{name[0]}{int(f.stem[1:]):03d}.webp"
         im.save(to, quality=82, method=6)
         total += to.stat().st_size
     n = len(pts)

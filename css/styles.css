@@ -342,7 +342,7 @@ legend { padding: 0; }
 .card:hover .card__media img { transform: scale(1.05); }
 .card__count {
   position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
-  border-radius: 999px; background: rgba(12, 12, 13, .7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font: 600 12px/1 var(--sans);
+  border-radius: 999px; background: rgba(12, 12, 13, .78); color: #fff; font: 600 12px/1 var(--sans);
 }
 .card__count .i { width: 15px; height: 15px; }
 .card__body { display: flex; flex-direction: column; flex: 1; padding: 24px 24px 22px; }
@@ -423,7 +423,7 @@ legend { padding: 0; }
 /* ==========================================================================
    Pull the screen
    ========================================================================== */
-.pull { background: var(--black); padding: 0 0 clamp(80px, 9vw, 130px); }
+.pull { background: var(--black); padding: clamp(80px, 9vw, 130px) 0; }
 .pull__grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: clamp(32px, 4.5vw, 72px); align-items: center; padding-left: max(var(--gutter), 4vw); }
 .pull .h2 { font-size: clamp(42px, 4.9vw, 72px); }
 .pull .h2 em { display: block; }
@@ -901,6 +901,12 @@ legend { padding: 0; }
   .hero__kicker { margin-bottom: 18px; }
   .hero__lead { margin-top: 18px; }
   .hero__actions { margin-top: 24px; }
+}
+
+/* On phones the bars are nearly solid anyway: blurring what is behind them on every frame only costs smoothness. */
+@media (max-width: 960px) {
+  .header.is-scrolled { background: rgba(12, 12, 13, .95); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dock { background: rgba(12, 12, 13, .96); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Printing gives the whole page, without the interface around it */

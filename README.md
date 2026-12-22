@@ -22,6 +22,7 @@ A fast, single-page site with no build step and no dependencies. It is in **Alba
 - Accessibility: 0 violations in an axe-core audit (WCAG 2.1 A/AA and best practices), in both languages, on desktop and mobile. Keyboard friendly, and motion switches off for people who ask their device for reduced motion.
 - Lighthouse, median of three runs on a local server set up like GitHub Pages (HTTP/2, compressed): mobile 96 performance / 100 accessibility / 100 best practices / 100 SEO, desktop 99 / 100 / 100 / 100. Mobile Core Web Vitals in the lab: LCP 2.4 s, CLS 0, TBT 60 ms; the slowest tap (switching language) answers in about 150 ms on a phone slowed 4×.
 - The page paints the hero first and builds the sections below it one frame later, so the headline shows sooner on slow phones; switching language works the same way.
+- Smooth scrolling: the 3D film's frames are unpacked ahead of time off the main thread, the hero and the ZIP screen stop drawing once they are out of sight, and the Google Map loads only when scrolling pauses.
 - Fonts (Archivo, Manrope, Instrument Serif, IBM Plex Mono; all SIL Open Font License) are served with the site from `assets/fonts/`, so nothing loads from another server except the Google Map.
 - Checked at 1920, 1440, 1280, 1024, 768, 390, 360 and 320 px in both languages: no sideways scrolling, no clipped or overlapping text, no console errors. HTML validated with html-validate.
 - Photos are WebP in two sizes (960 px and full) with `srcset`, and load lazily. Background photos load only when they come near the screen.
@@ -129,7 +130,7 @@ js/image-sizes.js width and height of each photo (made by tools/image-sizes.py)
 js/pergola-3d.js  size of the 3D film and where each part is in it (made by tools/pergola-pack.py)
 js/main.js        everything else
 assets/img/       photos and renders (WebP, full + 960 px)
-assets/pergola/   frames of the 3D film: w00-w63 for computers, t00-t39 for phones
+assets/pergola/   frames of the 3D film: w... for computers, t... for phones
 assets/fonts/     the four typefaces (WOFF2, Latin subset)
 tools/            image-sizes.py, set-domain.py, and zip-screen.py (fabric and bar for "Uleni perden"),
                   pergola-3d.py (the Blender model and film) and pergola-pack.py (frames to WebP)

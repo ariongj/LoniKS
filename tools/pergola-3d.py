@@ -1,8 +1,8 @@
 """The 3D film in the "Brenda pergoles" section, rendered with Blender Cycles.
 
     pip install bpy                                   (Blender as a Python module)
-    python pergola-3d.py n=64 w=1600 s=44 o=wide      64 wide frames for computers
-    python pergola-3d.py n=40 w=720 s=44 o=tall tall=1    40 tall frames for phones
+    python pergola-3d.py n=127 w=1600 s=44 o=wide      127 wide frames for computers
+    python pergola-3d.py n=79 w=720 s=44 o=tall tall=1    79 tall frames for phones
 
 Each run writes f00.png, f01.png ... and pts.json, the place of every part in
 each frame. tools/pergola-pack.py turns them into assets/pergola and js/pergola-3d.js.

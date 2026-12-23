@@ -570,6 +570,9 @@
     const toFilm = (s) => { for (let i = 1; i < MAP.length; i++) { const [a, x] = MAP[i - 1], [b, y] = MAP[i]; if (s <= b) return x + ((s - a) / (b - a || 1)) * (y - x); } return 1; };
     parts.forEach((li) => lines.insertAdjacentHTML("beforeend", `<path data-line="${li.dataset.part}" pathLength="1"/><circle data-dot="${li.dataset.part}" r="6"/>`));
     let set = null, f = null, g = null, pos = 0, goal = 0, last = 0, running = false, near = false, flat = false, drawn = -1, state = "";
+    const soft = Object.assign(document.createElement("canvas"), { width: 24, height: 24 }).getContext("2d", { alpha: false });
+    soft.imageSmoothingQuality = "high";
+    let size = null, slow = 0, light = false;
 
     // Sizes are read once here, never while scrolling. The film is not cropped into the
     // pergola: spare room around it is filled from its plain edges.
@@ -580,24 +583,37 @@
       if (flat) { root.classList.remove("is-night"); release(); return; }
       const sw = stage.clientWidth, sh = stage.clientHeight, next = sw < sh ? "tall" : "wide";
       f = film[next];
-      const W = Math.min(f.w, Math.round(sw * Math.min(devicePixelRatio || 1, 2))), H = Math.round(W * sh / sw), css = sw / W;
-      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      let k, ox, oy;
-      if (next === "wide") { k = Math.min(H / f.h, W / (f.w * 0.8)); ox = Math.max(0, (W - f.w * k) / 2); oy = (H - f.h * k) * 0.55; }
-      else { k = Math.min(Math.max(W / f.w, H / f.h), (W / f.w) * 1.1); ox = (W - f.w * k) / 2; oy = (172 + sh - 236) / 2 / css - f.h * k * 0.53; }   // between the title and the caption
-      g = { W, H, css, k, ox, oy, sw, sh, one: next === "tall" || sw < 1100 || sw < sh * 1.5, left: $("#insideTitle").offsetLeft };   // one: room for one label at a time
+      const left = $("#insideTitle").offsetLeft;
+      size = (part) => measure(sw, sh, next, left, part);
+      size(1);
       lines.setAttribute("viewBox", `0 0 ${sw} ${sh}`);
-      drawn = -1; state = "";
+      state = "";
       if (set !== next) { release(true); set = next; load(); } else unpack();
       render();
+    }
+    // part: 1 is full sharpness; less is a lighter picture for a device that cannot keep up while it moves.
+    function measure(sw, sh, next, left, part) {
+      const W = Math.round(Math.min(f.w, sw * Math.min(devicePixelRatio || 1, 2)) * part), H = Math.round(W * sh / sw), css = sw / W;
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      let k, ox, oy;
+      if (next === "wide") { k = Math.min(H / f.h, W / (f.w * 0.8)); ox = Math.max(0, (W - f.w * k) / 2); oy = H - f.h * k; }
+      else { k = Math.min(Math.max(W / f.w, H / f.h), (W / f.w) * 1.1); ox = (W - f.w * k) / 2; oy = (172 + sh - 236) / 2 / css - f.h * k * 0.53; }   // between the title and the caption
+      g = { W, H, css, part, k, ox, oy, sw, sh, one: next === "tall" || sw < 1100 || sw < sh * 1.5, left };   // one: room for one label at a time
+      drawn = -1;
     }
     function paint(im) {
       const { k, ox, oy, W, H } = g, w = f.w * k, h = f.h * k, e = 6;
       ctx.drawImage(im, ox, oy, w, h);
-      if (ox > 0) ctx.drawImage(im, 0, 0, e, f.h, 0, oy, ox + 1, h);
-      if (ox + w < W) ctx.drawImage(im, f.w - e, 0, e, f.h, ox + w - 1, oy, W - ox - w + 1, h);
-      if (oy > 0) ctx.drawImage(im, 0, 0, f.w, e, ox, 0, w, oy + 1);
-      if (oy + h < H) ctx.drawImage(im, 0, f.h - e, f.w, e, ox, oy + h - 1, w, H - oy - h + 1);
+      // The edge is first shrunk to a few points, so it stretches into an even gradient without streaks.
+      const fill = (sx, sy, sw, sh, x, y, dw, dh) => {
+        if (g.part < 1) { ctx.drawImage(im, sx, sy, sw, sh, x, y, dw, dh); return; }   // moving on a slow device: the plain way
+        soft.drawImage(im, sx, sy, sw, sh, 0, 0, 24, 24);
+        if (sw > sh) ctx.drawImage(soft.canvas, 0, 11, 24, 1, x, y, dw, dh); else ctx.drawImage(soft.canvas, 11, 0, 1, 24, x, y, dw, dh);
+      };
+      if (ox > 0) fill(0, 0, e, f.h, 0, oy, ox + 1, h);
+      if (ox + w < W) fill(f.w - e, 0, e, f.h, ox + w - 1, oy, W - ox - w + 1, h);
+      if (oy > 0) fill(0, 0, f.w, e, ox, 0, w, oy + 1);
+      if (oy + h < H) fill(0, f.h - e, f.w, e, ox, oy + h - 1, w, H - oy - h + 1);
     }
 
     // The files stay compressed in memory. The few frames around the scroll position are
@@ -634,10 +650,10 @@
       const here = at(pos), there = at(goal), dir = there < here ? -1 : 1, far = Math.abs(there - here);
       const want = [], gap = Math.max(1, Math.ceil(far / 8));
       for (let d = 0; d <= far; d += gap) want.push(here + d * dir);     // the way to where the scroll is going
-      for (let d = 1; d <= 8; d++) want.push(there + d * dir);           // and a little further
+      for (let d = 1; d <= 12; d++) want.push(there + d * dir);           // and a little further
       for (let d = 1; d <= 4; d++) want.push(here - d * dir);
       for (let i = 0; i < f.n; i++) if (key(i)) want.push(i);                   // always something close to show
-      for (const [i, im] of open) if (!key(i) && Math.min(Math.abs(i - here), Math.abs(i - there)) > 10 && !want.includes(i)) { im.close(); open.delete(i); }
+      for (const [i, im] of open) if (!key(i) && Math.min(Math.abs(i - here), Math.abs(i - there)) > 14 && !want.includes(i)) { im.close(); open.delete(i); }
       for (const i of want) {
         if (opening.size >= 3) return;
         if (!files[i] || open.has(i) || opening.has(i)) continue;
@@ -693,8 +709,12 @@
     // jump. Timed by the clock, so it feels the same on 60 and 120 Hz screens.
     function tick(time) {
       const dt = Math.min(64, last ? time - last : 16.7), d = goal - pos;
+      // Several slow frames in a row: from now on, draw lighter while moving and sharp again at rest.
+      if (last && !light) { slow = dt > 30 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 3) light = true; }
+      if (light && g.part === 1) size(0.55);
       last = time;
       pos = Math.abs(d) < 0.0004 ? goal : pos + d * (1 - Math.exp(-dt / 95));
+      if (pos === goal && g.part !== 1) size(1);
       unpack(); render();
       if (pos !== goal) requestAnimationFrame(tick); else { running = false; last = 0; }
     }

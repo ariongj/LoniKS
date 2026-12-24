@@ -241,12 +241,21 @@
         </div>
         <div class="configs reveal">
           <div class="configs__stage">
-            <div class="configs__imgs" id="configStage"></div>
+            <img class="configs__still" id="turnStill" src="assets/3d/standard-40.webp" width="1120" height="840" loading="lazy" decoding="async" alt="Pergola bioklimatike me lamela gjysmë të hapura dhe një divan poshtë" data-i18n-attr="alt:feature.alt" />
+            <canvas class="configs__canvas" id="turnCanvas" aria-hidden="true"></canvas>
             <span class="configs__label" id="configLabel" aria-live="polite"></span>
             <div class="configs__nav">
               <button type="button" class="round" id="configPrev" data-i18n-attr="aria-label:prev" aria-label="E mëparshmja"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
               <button type="button" class="round" id="configNext" data-i18n-attr="aria-label:next" aria-label="Tjetra"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
+          </div>
+          <div class="turn" id="turn" hidden>
+            <div class="turn__row">
+              <span data-i18n="feature.shut">Mbyllur</span>
+              <input type="range" class="range" id="turnRange" min="0" max="60" step="1" value="40" data-i18n-attr="aria-label:feature.turn" aria-label="Rrotulloni lamelat" />
+              <span data-i18n="feature.open">Hapur</span>
+            </div>
+            <p class="turn__say" id="turnSay"></p>
           </div>
           <div class="configs__tabs" id="configTabs" role="group" data-i18n-attr="aria-label:feature.configs" aria-label="Konfigurimet"></div>
         </div>
@@ -271,6 +280,13 @@
           <p class="section-head__lead reveal" data-i18n="products.lead">Çdo sistem prodhohet me porosi, sipas përmasave të hapësirës suaj. Klikoni një produkt për fotot dhe të dhënat teknike.</p>
         </div>
         <ul class="catalog" id="catalog"></ul>
+        <div class="shade" id="shade">
+          <div class="shade__head">
+            <h3 class="shade__title reveal" data-i18n="shade.title">Tenda &amp; çadra</h3>
+            <p class="shade__lead reveal" data-i18n="shade.lead">Të prodhuara me porosi, në ngjyrën që zgjidhni ju.</p>
+          </div>
+          <ul class="shade__list" id="shadeList"></ul>
+        </div>
       </div>
     </section>
 
@@ -291,8 +307,14 @@
     <section class="quality" id="quality" aria-labelledby="qualityTitle">
       <div class="container">
         <div class="quality__head">
-          <h2 id="qualityTitle" class="h2 h2--xl reveal" data-i18n-html="quality.title">Kur bëhet fjalë për <em>cilësinë.</em></h2>
-          <p class="section-head__lead reveal" data-i18n="quality.lead">Prodhimi ynë është i certifikuar nga TÜV AUSTRIA dhe Inspecco për pergola me telekomandë, çati alumini, tenda dhe sisteme xhami.</p>
+          <div>
+            <h2 id="qualityTitle" class="h2 h2--xl reveal" data-i18n-html="quality.title">Kur bëhet fjalë për <em>cilësinë.</em></h2>
+            <p class="section-head__lead reveal" data-i18n="quality.lead">Prodhimi ynë është i certifikuar nga TÜV AUSTRIA dhe Inspecco për pergola me telekomandë, çati alumini, tenda dhe sisteme xhami.</p>
+          </div>
+          <figure class="quality__pic reveal">
+            <img src="assets/img/3d-detaj-960.webp" srcset="assets/img/3d-detaj-960.webp 960w, assets/img/3d-detaj.webp 1400w" sizes="(max-width: 1080px) 100vw, 45vw" width="1400" height="1050" loading="lazy" decoding="async" alt="Këndi i pergolës nga poshtë, në mbrëmje: lamelat e hapura dhe drita LED përgjatë kornizës" data-i18n-attr="alt:quality.alt" />
+            <figcaption data-i18n="quality.note">Lamelat, korniza dhe LED-i nga afër. Vizualizim 3D.</figcaption>
+          </figure>
         </div>
         <ul class="certs" id="certs"></ul>
         <p class="quality__holder reveal" id="certHolder"></p>
@@ -318,7 +340,7 @@
           <div>
             <h2 id="offerTitle" class="h2 reveal" tabindex="-1" data-i18n-html="offer.title">Projektoni <em>hapësirën tuaj</em></h2>
           </div>
-          <p class="section-head__lead reveal" data-i18n="offer.lead">Zgjidhni produktin, përmasat, ngjyrën dhe motorin. Skica teknike vizatohet ndërkohë, dhe kërkesa na vjen e shkruar gati për ofertë.</p>
+          <p class="section-head__lead reveal" data-i18n="offer.lead">Zgjidhni produktin, përmasat, ngjyrën dhe motorin. Pamja 3D dhe skica ndryshojnë bashkë me ju, dhe kërkesa na vjen e shkruar gati për ofertë.</p>
         </div>
 
         <div class="offer__grid">
@@ -374,8 +396,13 @@
           <div class="sheet-wrap">
             <div class="sheet" id="sheet">
               <div class="sheet__draw">
+                <div class="view3d" id="view3d"></div>
                 <svg class="plan" id="plan" viewBox="0 0 420 300" role="img" data-i18n-attr="aria-label:o.planLabel" aria-label="Skica teknike e produktit të zgjedhur"></svg>
                 <span class="sheet__view" id="planView"></span>
+                <div class="sheet__tabs" id="viewTabs" role="group" data-i18n-attr="aria-label:o.view" aria-label="Pamja">
+                  <button type="button" data-view="3d" aria-pressed="true">3D</button>
+                  <button type="button" data-view="plan" aria-pressed="false" data-i18n="o.sketch">Skica</button>
+                </div>
               </div>
               <dl class="sheet__block">
                 <div class="sheet__title"><dt><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#badge"/></svg>LONI</dt><dd><span data-i18n="s.sheet">Fletë teknike</span> <b id="sNo">LN-0000</b></dd></div>

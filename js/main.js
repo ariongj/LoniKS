@@ -29,7 +29,8 @@
   const place = [C.address, C.city].filter(Boolean).join(", ");
   const mapsQuery = C.mapsQuery || (place ? `${C.name}, ${place}` : "");
   const withPhotos = C.products.filter((p) => (p.photos || []).length);
-  const isRender = (src) => !/\/(bioklimatike|mbuloje-xhami|mbuloje-xhami-render|gijotine-\d|slide-\d|zip-\d|mbyllje-[a-z]+)\.webp$/.test(src);
+  const isRender = (src) => !/\/(bioklimatike|mbuloje-xhami|mbuloje-xhami-render|gijotine-\d|slide-\d|zip-\d|mbyllje-[a-z]+|3d-[a-z0-9-]+)\.webp$/.test(src);
+  const isVisual = (src) => /\/3d-/.test(src);   // our own 3D pictures say so
   // Every image has a 960 px sibling: name-960.webp.
   const small = (src) => src.replace(/\.webp$/, "-960.webp");
   // width/height from js/image-sizes.js, so the browser keeps the right space before a photo loads
@@ -365,7 +366,7 @@
     if (!p) { $("#feature").hidden = true; return; }
     $("#featureKicker").textContent = f.name || local(p);
     $("#featureSpecs").innerHTML = specList(p.specs);
-    const configs = f.configs || [];
+    const configs = f.configs;
     const tabs = $("#configTabs");
     if (tabs.children.length !== configs.length) {
       tabs.innerHTML = configs.map((_, i) => `<button type="button" data-config="${i}"></button>`).join("");
@@ -374,23 +375,16 @@
       b.textContent = local(configs[i]);
       b.setAttribute("aria-pressed", String(i === configIndex));
     });
-    const stage = $("#configStage");
-    if (!stage.children.length) {
-      stage.innerHTML = configs.map((c, i) =>
-        img(c.img, "", "(max-width: 1080px) 100vw, 60vw", `class="${i === configIndex ? "is-on" : ""}"`)).join("");
-    }
-    $$("img", stage).forEach((im, i) => {
-      im.setAttribute("alt", `${local(p)} · ${local(configs[i])}`);
-      im.setAttribute("aria-hidden", String(i !== configIndex));
-    });
-    $("#configLabel").textContent = `${String(configIndex + 1).padStart(2, "0")} / ${String(configs.length).padStart(2, "0")} · ${local(configs[configIndex] || {})}`;
+    $("#turnStill").alt = `${local(p)} · ${local(configs[configIndex])}`;
+    $("#configLabel").textContent = `${String(configIndex + 1).padStart(2, "0")} / ${String(configs.length).padStart(2, "0")} · ${local(configs[configIndex])}`;
+    turnSay();
   }
   function showConfig(i) {
     const n = (C.featured.configs || []).length;
     if (!n) return;
     configIndex = (i + n) % n;
-    $$("#configStage img").forEach((im, j) => im.classList.toggle("is-on", j === configIndex));
     renderFeature();
+    loadTurn();
     // keep the pressed tab in view when the row scrolls sideways (phones)
     const tabs = $("#configTabs"), b = tabs.children[configIndex];
     if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: b.offsetLeft - 16, behavior: reduceMotion ? "auto" : "smooth" });
@@ -401,14 +395,160 @@
   });
   $("#configPrev").addEventListener("click", () => showConfig(configIndex - 1));
   $("#configNext").addEventListener("click", () => showConfig(configIndex + 1));
-  swipe($(".configs__stage"), (dir) => showConfig(configIndex + dir));
+
+  // Turning the louvres: 16 pictures from closed (0) to open (60 degrees), drawn on a canvas and
+  // blended while they move. Without them the still picture simply stays.
+  const TURN = { step: 4, last: 60 };
+  const turn = { pos: 40, goal: 40, tau: 90, frames: [], old: null, fade: 1, run: 0, raf: 0, time: 0, near: false, touched: false };
+  const turnRange = $("#turnRange"), turnCanvas = $("#turnCanvas"), turnStage = $(".configs__stage");
+  const turnCtx = turnCanvas.getContext("2d", { alpha: false });
+  const turnFile = (scene, i) => `assets/3d/${scene}-${String(i * TURN.step).padStart(2, "0")}.webp`;
+
+  function turnSay() {
+    const text = t(turn.goal < 6 ? "turnShut" : turn.goal < 26 ? "turnHalf" : "turnOpen");
+    if ($("#turnSay").textContent !== text) $("#turnSay").textContent = text;
+    turnRange.setAttribute("aria-valuetext", text);
+  }
+  // The nearest picture that has arrived.
+  function turnNear(x) {
+    let best = null, far = 1e9;
+    turn.frames.forEach((f, i) => { if (f && Math.abs(i - x) < far) { far = Math.abs(i - x); best = f; } });
+    return best;
+  }
+  function drawTurn() {
+    const x = turn.pos / TURN.step, i = Math.floor(x), k = x - i, W = turnCanvas.width, H = turnCanvas.height;
+    const put = (im, alpha) => { turnCtx.globalAlpha = alpha; turnCtx.drawImage(im, 0, 0, W, H); };
+    const a = turn.frames[i], b = turn.frames[i + 1], near = turnNear(x);
+    if (!near) return;
+    if (turn.old && turn.fade < 1) put(turn.old, 1);
+    const f = turn.old ? turn.fade : 1;
+    if (a && b && k > 0.02) { put(a, f); put(b, k * f); } else put(near, f);
+    turnCanvas.classList.add("is-on");
+  }
+  function tickTurn(now) {
+    const dt = Math.min(60, now - turn.time);
+    turn.time = now;
+    turn.pos += (turn.goal - turn.pos) * (reduceMotion ? 1 : 1 - Math.exp(-dt / turn.tau));
+    // it comes to rest on a real picture, never on a blend
+    if (Math.abs(turn.goal - turn.pos) < 0.3) turn.pos = turn.goal;
+    turn.fade = reduceMotion ? 1 : Math.min(1, turn.fade + dt / 320);
+    if (turn.fade === 1 && turn.old) { turn.old.close?.(); turn.old = null; }
+    drawTurn();
+    if (!turn.touched) turnRange.value = turn.pos;
+    turn.raf = turn.pos !== turn.goal || turn.fade < 1 ? requestAnimationFrame(tickTurn) : 0;
+  }
+  function moveTurn() {
+    if (turn.raf) return;
+    turn.time = performance.now();
+    turn.raf = requestAnimationFrame(tickTurn);
+  }
+  function turnTo(deg, tau = 90) {
+    turn.goal = Math.round(clamp(deg, 0, TURN.last) / TURN.step) * TURN.step;
+    turn.tau = tau;
+    turnSay();
+    moveTurn();
+  }
+  async function loadTurn() {
+    const conf = C.featured.configs[configIndex], run = ++turn.run;
+    if (!turn.near || !conf) return;
+    const w = Math.min(1120, Math.round(turnStage.clientWidth * Math.min(2, devicePixelRatio || 1))), h = Math.round(w * 0.75);
+    const first = Math.round(turn.pos / TURN.step);
+    const got = async (i) => {
+      const src = turnFile(conf.scene, i);
+      if (!window.createImageBitmap) {
+        const im = new Image();
+        im.src = src;
+        await im.decode();
+        return im;
+      }
+      // from the file, not from an <img>: that way it is decoded beside the page, and scrolling stays smooth
+      const r = await fetch(src);
+      if (!r.ok) throw new Error(src);
+      return createImageBitmap(await r.blob());
+    };
+    let head;
+    try { head = await got(first); } catch { return; }      // no picture: the last one stays
+    if (run !== turn.run) { head.close?.(); return; }
+    // the new pergola fades in over the old one
+    const last = turnNear(turn.pos / TURN.step);
+    turn.old?.close?.();
+    turn.old = last;
+    turn.frames.forEach((f) => { if (f && f !== last) f.close?.(); });
+    turn.frames = [];
+    turn.frames[first] = head;
+    turn.fade = last ? 0 : 1;
+    if (turnCanvas.width !== w) { turnCanvas.width = w; turnCanvas.height = h; turnCtx.imageSmoothingQuality = "high"; }
+    $("#turn").hidden = false;
+    turnStage.classList.add("is-live");
+    moveTurn();
+    // every fourth picture first, then the ones in between, so it can be turned at once
+    const n = TURN.last / TURN.step, order = [];
+    [5, 1].forEach((s) => { for (let i = 0; i <= n; i += s) if (i !== first && !order.includes(i)) order.push(i); });
+    await Promise.all([0, 1].map(async (lane) => {
+      for (let q = lane; q < order.length; q += 2) {
+        if (run !== turn.run) return;
+        try {
+          const f = await got(order[q]);
+          if (run !== turn.run) { f.close?.(); return; }
+          turn.frames[order[q]] = f;
+        } catch { /* one missing picture: its neighbours fill in */ }
+      }
+    }));
+    if (run === turn.run) { moveTurn(); turn.full = true; showTurn(); }
+  }
+  // Once, when it is first in view, the louvres close and open by themselves.
+  function showTurn() {
+    if (!turn.full || !turn.seen || turn.touched || turn.shown || reduceMotion) return;
+    turn.shown = true;
+    turnTo(0, 380);
+    setTimeout(() => { if (!turn.touched) turnTo(48, 520); }, 2300);
+  }
+  turnRange.addEventListener("input", () => { turn.touched = true; turnTo(+turnRange.value); });
+  turnRange.addEventListener("change", () => { turnRange.value = turn.goal; });
+  // arrow keys go one picture further each time
+  turnRange.addEventListener("keydown", (e) => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    turn.touched = true;
+    turnTo(turn.goal + d * TURN.step);
+    turnRange.value = turn.goal;
+  });
+  let turnGrab = null;
+  turnStage.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest("button") || !turnStage.classList.contains("is-live")) return;
+    turnGrab = { x: e.clientX, from: turn.goal };
+    turnStage.setPointerCapture(e.pointerId);
+  });
+  turnStage.addEventListener("pointermove", (e) => {
+    if (!turnGrab) return;
+    const dx = e.clientX - turnGrab.x;
+    if (!turnGrab.on && Math.abs(dx) < 5) return;
+    turnGrab.on = turn.touched = true;
+    turnTo(turnGrab.from + dx / turnStage.clientWidth * 90);
+    turnRange.value = turn.goal;
+  });
+  ["pointerup", "pointercancel"].forEach((k) => turnStage.addEventListener(k, () => (turnGrab = null)));
+  if ("IntersectionObserver" in window) {
+    const near = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      near.disconnect(); turn.near = true; loadTurn();
+    }, { rootMargin: "700px 0px" });
+    near.observe(turnStage);
+    const seen = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      seen.disconnect(); setTimeout(() => { turn.seen = true; showTurn(); }, 400);
+    }, { threshold: 0.6 });
+    seen.observe(turnStage);
+  } else { turn.near = true; addEventListener("load", loadTurn); }
 
   /* ======================================================================
      Products
      ====================================================================== */
   function renderCatalog() {
     const rv = shown($("#catalog"));
-    const cards = withPhotos.map((p, i) => {
+    const main = withPhotos.filter((p) => !p.small);
+    const cards = main.map((p, i) => {
       const src = p.photos[0];
       const n = p.photos.length;
       // the wide first card has room for every spec; the others show the two most telling ones
@@ -431,26 +571,34 @@
         </div>
       </li>`;
     }).join("");
-    // Products without photos sit in one panel that fills what's left of the last row
-    // (the first card takes two cells of the three- and two-column grids).
-    const rest = C.products.filter((p) => !(p.photos || []).length);
-    const n = withPhotos.length;
-    const span3 = 3 - ((n + 1) % 3 || 3) || 3;
-    // In two columns the panel takes a full row; the first card stays wide only if that leaves no gap.
-    $("#catalog").classList.toggle("catalog--pairs", n % 2 === 0);
-    const panel = !rest.length ? "" : `
-      <li class="card card--list reveal${rv}" style="--span3:${span3}">
-        <h3 class="card__title">${esc(t("more"))}</h3>
-        <p class="card__text">${esc(t("moreLead"))}</p>
-        <ul class="more__list">${rest.map((p) => `
-          <li id="p-${p.id}">
-            <div><h4>${esc(local(p))}</h4><p>${esc(local(p.d))}</p></div>
-            <button type="button" class="card__cta" data-quote="${p.id}" aria-label="${esc(t("request"))}: ${esc(local(p))}">${esc(t("request"))}${ICON.arrow}</button>
-          </li>`).join("")}
-        </ul>
-      </li>`;
-    $("#catalog").innerHTML = cards + panel;
+    // In two columns the first card stays wide only if that leaves no gap.
+    $("#catalog").classList.toggle("catalog--pairs", main.length % 2 === 0);
+    $("#catalog").innerHTML = cards;
     observe($("#catalog"));
+
+    // Awnings and parasols: smaller cards, a row to swipe on phones.
+    const list = $("#shadeList"), rs = shown(list);
+    const rest = C.products.filter((p) => !main.includes(p));
+    $("#shade").hidden = !rest.length;
+    list.innerHTML = rest.map((p, i) => {
+      const src = (p.photos || [])[0];
+      return `
+      <li class="card card--small reveal${rs}" id="p-${p.id}" style="transition-delay:${(i % 3) * 70}ms">
+        ${src ? `<button type="button" class="card__media" data-gallery="${p.id}" aria-label="${esc(t("seePhotos"))}: ${esc(local(p))}">
+          ${img(src, "", "(max-width: 640px) 80vw, (max-width: 1080px) 50vw, 33vw")}
+          ${isVisual(src) ? `<span class="card__count">${esc(t("visual"))}</span>` : ""}
+        </button>` : ""}
+        <div class="card__body">
+          <h4 class="card__title">${esc(local(p))}</h4>
+          <p class="card__text">${esc(local(p.d))}</p>
+          <div class="card__actions">
+            <button type="button" class="card__cta" data-quote="${p.id}" aria-label="${esc(t("request"))}: ${esc(local(p))}">${esc(t("request"))}${ICON.arrow}</button>
+            ${src ? `<button type="button" class="card__more" data-gallery="${p.id}" aria-label="${esc(t("details"))}: ${esc(local(p))}">${esc(t("details"))}${ICON.plus}</button>` : ""}
+          </div>
+        </div>
+      </li>`;
+    }).join("");
+    observe(list);
   }
 
   function quote(id) {
@@ -493,7 +641,7 @@
     const src = photos[vIndex];
     const box = $("#viewerImg");
     box.classList.toggle("is-render", isRender(src));
-    box.innerHTML = `<img src="${esc(small(src))}" srcset="${esc(srcset(src))}" sizes="(max-width: 1080px) 100vw, 60vw" alt="${esc(local(vProduct))} · ${vIndex + 1}/${photos.length}" decoding="async"${dims(src)} />`;
+    box.innerHTML = `<img src="${esc(small(src))}" srcset="${esc(srcset(src))}" sizes="(max-width: 1080px) 100vw, 60vw" alt="${esc(local(vProduct))} · ${vIndex + 1}/${photos.length}" decoding="async"${dims(src)} />${isVisual(src) ? `<span class="card__count">${esc(t("visual"))}</span>` : ""}`;
     $$("#viewerThumbs button").forEach((b, j) => b.setAttribute("aria-current", String(j === vIndex)));
   }
   swipe($("#viewerImg"), (dir) => showPhoto(vIndex + dir));
@@ -902,9 +1050,50 @@
     offer.d = p.dpt[2];
     offer.drive = (p.drives || [])[0] || "";
     offer.extras = new Set([...offer.extras].filter((x) => (p.extras || []).includes(x)));
+    view = "3d";
     $("#sStamp").classList.remove("is-on");
     renderOffer();
   }
+
+  // The picture above the sheet: the product in 3D, in the chosen colours, or the technical sketch.
+  const view3d = $("#view3d");
+  let view = "3d", viewWant = "", viewNear = false;
+  function setView(v) {
+    view = prod().view ? v : "plan";
+    $("#sheet").classList.toggle("is-3d", view === "3d");
+    $("#viewTabs").hidden = !prod().view;
+    $$("#viewTabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    renderSheet();
+  }
+  function draw3d() {
+    const p = prod();
+    if (!p.view || !viewNear) return;
+    const src = `assets/3d/${[p.id, offer.color, p.fabric && offer.fabric, p.night && offer.extras.has("led") && "night"].filter(Boolean).join("-")}.webp`;
+    const alt = `${local(p)}, ${colorText()}${p.fabric ? `, ${local(C.fabrics.find((x) => x.id === offer.fabric))}` : ""}`;
+    if (src === viewWant) { const on = view3d.lastElementChild; if (on) on.alt = alt; return; }
+    viewWant = src;
+    const im = new Image(900, 675);
+    im.alt = alt;
+    im.src = src;
+    // the last picture stays until the new one is ready to fade in over it
+    im.decode().then(() => {
+      if (src !== viewWant) return;
+      view3d.append(im);
+      while (view3d.children.length > 2) view3d.firstElementChild.remove();
+      const old = im.previousElementSibling;
+      if (old) { old.alt = ""; setTimeout(() => old.remove(), reduceMotion ? 0 : 420); }
+    }).catch(() => { if (src === viewWant) { viewWant = ""; if (!view3d.children.length) setView("plan"); } });
+  }
+  $("#viewTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); });
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); viewNear = true; draw3d(); } }, { rootMargin: "700px 0px" });
+    io.observe($(".sheet__draw"));
+    // On phones the picture stays on top while you choose; it leaves when you get to your details.
+    new IntersectionObserver((es) => {
+      const e = es[es.length - 1];
+      $(".sheet__draw").classList.toggle("is-away", e.isIntersecting || e.boundingClientRect.top < 0);
+    }, { rootMargin: "0px 0px -45% 0px" }).observe($("#offerForm .step:last-of-type"));
+  } else viewNear = true;
 
   const swatch = (group, o, on) =>
     `<button type="button" class="swatch${o.stripe ? " swatch--stripe" : ""}" data-${group}="${o.id}" aria-pressed="${on}" style="--c:${o.hex}">
@@ -942,7 +1131,7 @@
     $("#pickExtras").innerHTML = extras.map((x) =>
       `<button type="button" class="chip" data-extra="${x}" aria-pressed="${offer.extras.has(x)}">${esc(local(C.extras[x]))}</button>`).join("");
 
-    renderSheet();
+    setView(view);
   }
 
   function sizeText() {
@@ -969,7 +1158,8 @@
       labels: { wall: t("wall") }
     });
     const elev = DRAW.isElevation(p);
-    $("#planView").textContent = fill(t(elev ? "frontView" : "planView"), { s: DRAW.scale({ product: p, w: offer.w, d: offer.d }) });
+    draw3d();
+    $("#planView").textContent = view === "3d" ? t("visual") : fill(t(elev ? "frontView" : "planView"), { s: DRAW.scale({ product: p, w: offer.w, d: offer.d }) });
 
     $("#sNo").textContent = `LN-${offer.no}`;
     $("#sProduct").textContent = local(p);
@@ -1006,11 +1196,12 @@
     if (d.extra) offer.extras.has(d.extra) ? offer.extras.delete(d.extra) : offer.extras.add(d.extra);
     if (d.extra) b.setAttribute("aria-pressed", String(offer.extras.has(d.extra)));
     else $$("button", b.parentElement).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    renderSheet();
+    // colours and light are best seen in 3D, everything else keeps the view
+    setView(d.color || d.fabric || (d.extra === "led" && prod().night) ? "3d" : view);
   });
   const unstamp = () => $("#sStamp").classList.remove("is-on");
-  $("#dimW").addEventListener("input", (e) => { offer.w = +e.target.value; unstamp(); renderSheet(); });
-  $("#dimD").addEventListener("input", (e) => { offer.d = +e.target.value; unstamp(); renderSheet(); });
+  $("#dimW").addEventListener("input", (e) => { offer.w = +e.target.value; unstamp(); setView("plan"); });
+  $("#dimD").addEventListener("input", (e) => { offer.d = +e.target.value; unstamp(); setView("plan"); });
   ["#fName", "#fPlace"].forEach((id) => $(id).addEventListener("input", () => { unstamp(); renderSheet(); }));
   ["#fPhone", "#fNote"].forEach((id) => $(id).addEventListener("input", unstamp));
 
@@ -1100,10 +1291,16 @@
     if (place) items.push(`<li><span class="contact__k">${ICON.pin}${esc(t("address"))}</span><span>${esc([place, t("country")].join(", "))}<a class="contact__dir" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}" target="_blank" rel="noopener">${esc(t("directions"))}${ICON.diag}</a></span></li>`);
     if (C.hours) {
       const order = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-      const rows = order.map((k, i) => {
-        const h = C.hours[k];
-        return `<span>${esc(t("days")[(i + 1) % 7])}</span><span>${h ? `${h[0]}–${h[1]}` : esc(t("closed"))}</span>`;
-      }).join("");
+      // days in a row with the same hours share a line: "E hënë – e premte 08:00–17:00"
+      const runs = [];
+      order.forEach((k, i) => {
+        const h = C.hours[k] ? C.hours[k].join("–") : "", r = runs[runs.length - 1];
+        if (r && r.h === h) r.to = i; else runs.push({ h, from: i, to: i });
+      });
+      const day = (i) => t("days")[(i + 1) % 7];
+      const lower = (s) => (lang === "sq" ? s[0].toLowerCase() + s.slice(1) : s);
+      const rows = runs.map((r) =>
+        `<span>${esc(day(r.from))}${r.to > r.from ? ` – ${esc(lower(day(r.to)))}` : ""}</span><span>${r.h || esc(t("closed"))}</span>`).join("");
       items.push(`<li><span class="contact__k">${ICON.clock}${esc(t("hours"))}</span><span class="contact__hours">${rows}</span></li>`);
     }
     if (socials.length) items.push(`<li><span class="contact__k">${esc(t("follow"))}</span><span class="contact__social">${socialLinks}</span></li>`);

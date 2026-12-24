@@ -48,17 +48,18 @@ window.LONI = {
     // Add more once there are photos at least 1600 px wide; smaller ones look soft full-screen.
   ],
 
-  // The featured product: its configurations, each with a render.
+  // The featured product. Each configuration has 3D pictures with the louvres turned by 0 to 60 degrees:
+  // assets/3d/<scene>-00.webp, -04, -08 ... (tools/products-3d.py).
   featured: {
     product: "pergola",
     name: "Skylux Dual",
     configs: [
-      { img: "assets/img/pergola-standard.webp",         sq: "Standard",           en: "Standard" },
-      { img: "assets/img/pergola-dyshe.webp",            sq: "Dyshe",              en: "Double" },
-      { img: "assets/img/pergola-modulare.webp",         sq: "Modulare",           en: "Modular" },
-      { img: "assets/img/pergola-e-varur.webp",          sq: "E varur",            en: "Wall-mounted" },
-      { img: "assets/img/pergola-dyshe-e-varur.webp",    sq: "Dyshe e varur",      en: "Double, wall-mounted" },
-      { img: "assets/img/pergola-modulare-e-varur.webp", sq: "Modulare e varur",   en: "Modular, wall-mounted" }
+      { scene: "standard",       sq: "Standard",         en: "Standard" },
+      { scene: "dyshe-p",        sq: "Dyshe",            en: "Double" },
+      { scene: "modulare",       sq: "Modulare",         en: "Modular" },
+      { scene: "varur",          sq: "E varur",          en: "Wall-mounted" },
+      { scene: "dyshe-varur",    sq: "Dyshe e varur",    en: "Double, wall-mounted" },
+      { scene: "modulare-varur", sq: "Modulare e varur", en: "Modular, wall-mounted" }
     ]
   },
 
@@ -100,12 +101,14 @@ window.LONI = {
     parasol:  { sq: "Çadra",          en: "Parasols" }
   },
 
-  // Products. With `photos` a product gets a photo card and a gallery; without, it's listed below them.
+  // Products. `photos` fill the card and the gallery. `small: true` puts the card in the "Tenda & çadra" row.
+  // `view: true` shows the product in 3D in the quote builder, in the chosen colours: assets/3d/<id>-<colour>[-<fabric>].webp;
+  // `night: true` adds an evening picture (-night) for when LED lighting is chosen.
   // `specs` come from Loni's 2026 catalogue. `plan` picks how the quote builder draws it.
   // w / dpt: [min, max, default] in metres for the quote builder. `h: true` means the second size is a height.
   products: [
-    { id: "pergola", cat: "pergola", plan: "louvres",
-      photos: ["assets/img/bioklimatike.webp", "assets/img/pergola-dyshe.webp", "assets/img/pergola-modulare-e-varur.webp"],
+    { id: "pergola", cat: "pergola", plan: "louvres", view: true, night: true,
+      photos: ["assets/img/bioklimatike.webp", "assets/img/3d-pergola-varur.webp", "assets/img/3d-pergola-dyshe.webp", "assets/img/3d-pergola-modulare.webp"],
       sq: "Pergola bioklimatike", en: "Bioclimatic pergola",
       d: { sq: "Strukturë tërësisht prej alumini me ngjyrosje elektrostatike. Lamelat rrotullohen me telekomandë: hapini për ajër e dritë, mbyllini për hije dhe mbrojtje nga shiu.",
            en: "A fully aluminium structure with electrostatic powder coating. The louvres turn by remote: open them for air and light, close them for shade and shelter from the rain." },
@@ -118,7 +121,7 @@ window.LONI = {
       ],
       w: [2, 7, 4], dpt: [2, 6, 3], drives: ["somfy", "becker"], extras: ["led", "rain", "wind", "side", "glass", "heater"] },
 
-    { id: "mbuloja", cat: "pergola", plan: "glassroof",
+    { id: "mbuloja", cat: "pergola", plan: "glassroof", view: true, night: true,
       photos: ["assets/img/mbuloje-xhami.webp", "assets/img/mbuloje-xhami-render.webp", "assets/img/xham-standard-mur.webp", "assets/img/xham-dyshe.webp", "assets/img/xham-veteqendrim.webp", "assets/img/xham-forma-l.webp", "assets/img/xham-standard.webp"],
       sq: "Mbulojë xhami", en: "Glass roof",
       d: { sq: "Strukturë elegante për çdo stinë, me konstruksion alumini të klasit të parë dhe xham sigurie që mbron nga moti. Drenazhi është i integruar, për komoditet dhe dritë natyrale gjatë gjithë vitit.",
@@ -133,7 +136,7 @@ window.LONI = {
       ],
       w: [2, 8, 4], dpt: [2, 4, 3], drives: [], extras: ["led", "side", "glass", "heater"] },
 
-    { id: "gijot", cat: "glass", plan: "gijot",
+    { id: "gijot", cat: "glass", plan: "gijot", view: true, night: true,
       photos: ["assets/img/gijotine-1.webp", "assets/img/gijotine-2.webp", "assets/img/gijotine-render.webp"],
       sq: "Xhama gijotinë Premium", en: "Premium guillotine glass",
       d: { sq: "Sistem tërësisht prej alumini, me profile të trasha, që lëviz lart e poshtë me telekomandë. Izolon, i reziston motit dhe i jep ambientit ndjesinë e luksit.",
@@ -147,7 +150,7 @@ window.LONI = {
       ],
       w: [2, 4, 3.5], dpt: [1.5, 4, 2.4], h: true, drives: ["becker"], extras: ["led"] },
 
-    { id: "slide", cat: "glass", plan: "slide",
+    { id: "slide", cat: "glass", plan: "slide", view: true,
       photos: ["assets/img/slide-1.webp", "assets/img/slide-2.webp", "assets/img/slide-3.webp", "assets/img/slide-4.webp", "assets/img/slide-render.webp"],
       sq: "Xhama slide Premium", en: "Premium sliding glass",
       d: { sq: "Xhama rrëshqitës me profile të shumëfishta që izolojnë. Doreza elegante me kyç, lëvizje e qetë mbi rrota alumini: për shtëpi, restorante dhe terasa të nivelit të lartë.",
@@ -161,7 +164,7 @@ window.LONI = {
       ],
       w: [1.5, 4, 3], dpt: [1.8, 3, 2.2], h: true, drives: [], extras: [] },
 
-    { id: "zip", cat: "awning", plan: "screen", fabric: true,
+    { id: "zip", cat: "awning", plan: "screen", fabric: true, view: true,
       photos: ["assets/img/zip-3.webp", "assets/img/zip-1.webp", "assets/img/zip-2.webp", "assets/img/zip-4.webp", "assets/img/zip-render.webp"],
       sq: "ZIP perde", en: "ZIP screens",
       d: { sq: "Mbrojtje automatike nga dielli dhe era, me pamje moderne. Shtofi lëviz vertikalisht nëpër profilet anësore, qetë dhe me telekomandë.",
@@ -175,8 +178,8 @@ window.LONI = {
       ],
       w: [1, 5, 3], dpt: [1.5, 3.5, 2.5], h: true, drives: ["somfy", "becker"], extras: ["wind"] },
 
-    { id: "mbixham", cat: "awning", plan: "glassroof", fabric: true,
-      photos: ["assets/img/tenda-mbi-xham-render.webp"],
+    { id: "mbixham", cat: "awning", plan: "glassroof", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-mbixham.webp", "assets/img/3d-mbixham-2.webp", "assets/img/tenda-mbi-xham-render.webp"],
       sq: "Tenda mbi xham", en: "Glass-roof awning",
       d: { sq: "Hijezim modern për çati xhami apo tavane të hapura, i montuar sipër ose nën xham. Kontrollohet lehtë me telekomandë, zgjat shumë dhe kërkon pak mirëmbajtje.",
            en: "Modern shading for glass roofs or open ceilings, mounted above or below the glass. Easy to run by remote, long-lasting and low-maintenance." },
@@ -189,31 +192,52 @@ window.LONI = {
       ],
       w: [2, 7, 4], dpt: [2, 6, 3.5], drives: ["manual", "somfy", "becker"], extras: ["wind", "sun"] },
 
-    { id: "kaseta", cat: "awning", plan: "awning", fabric: true,
+    { id: "kaseta", cat: "awning", plan: "awning", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-kaseta.webp", "assets/img/3d-kaseta-2.webp"],
       sq: "Tenda me kasetë", en: "Cassette awning",
       d: { sq: "Shtofi dhe krahët mbyllen plotësisht brenda një kasete alumini, ku mbrohen nga shiu dhe pluhuri.",
            en: "The fabric and arms fold fully into an aluminium cassette, protected from rain and dust." },
+      specs: [
+        [{ sq: "Shtofi", en: "Fabric" }, { sq: "Sattler, 5 vite garanci", en: "Sattler, 5-year warranty" }],
+        [{ sq: "Komandimi", en: "Control" }, { sq: "Manual ose me motor", en: "Manual or motorised" }]
+      ],
       w: [2, 7, 4], dpt: [1.5, 4, 3], drives: ["manual", "somfy", "becker"], extras: ["led", "wind", "sun"] },
 
-    { id: "klasike", cat: "awning", plan: "awning", fabric: true,
+    { id: "klasike", cat: "awning", plan: "awning", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-klasike.webp", "assets/img/3d-klasike-2.webp"],
       sq: "Tenda klasike", en: "Classic awning",
       d: { sq: "Hapet me krahë të fuqishëm alumini me tension, me komandim manual ose automatik.",
            en: "Opens on strong tensioned aluminium arms, with manual or automatic control." },
+      specs: [
+        [{ sq: "Shtofi", en: "Fabric" }, { sq: "Sattler, 5 vite garanci", en: "Sattler, 5-year warranty" }],
+        [{ sq: "Komandimi", en: "Control" }, { sq: "Manual ose me motor", en: "Manual or motorised" }]
+      ],
       w: [2, 6, 3.5], dpt: [1.5, 3.5, 2.5], drives: ["manual", "somfy", "becker"], extras: ["wind", "sun"] },
 
-    { id: "dritaresh", cat: "awning", plan: "window", fabric: true,
+    { id: "dritaresh", cat: "awning", plan: "window", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-dritaresh.webp", "assets/img/3d-dritaresh-2.webp"],
       sq: "Tenda dritaresh", en: "Window awning",
       d: { sq: "Hije për dritare dhe ballkone, që e mban diellin jashtë dhomës.",
            en: "Shade for windows and balconies that keeps the sun out of the room." },
+      specs: [
+        [{ sq: "Shtofi", en: "Fabric" }, { sq: "Sattler, 5 vite garanci", en: "Sattler, 5-year warranty" }],
+        [{ sq: "Komandimi", en: "Control" }, { sq: "Manual ose me motor", en: "Manual or motorised" }]
+      ],
       w: [0.8, 4, 1.6], dpt: [0.6, 1.5, 1], drives: ["manual", "somfy"], extras: ["sun"] },
 
-    { id: "dyshe", cat: "awning", plan: "double", fabric: true,
+    { id: "dyshe", cat: "awning", plan: "double", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-dyshe.webp", "assets/img/3d-dyshe-2.webp"],
       sq: "Tenda e dyfishtë", en: "Double awning",
       d: { sq: "Dy tenda nga një strukturë qendrore, për oborre, kafene dhe hapësira të mëdha.",
            en: "Two awnings from one central structure, for gardens, cafés and large spaces." },
+      specs: [
+        [{ sq: "Shtofi", en: "Fabric" }, { sq: "Sattler, 5 vite garanci", en: "Sattler, 5-year warranty" }],
+        [{ sq: "Komandimi", en: "Control" }, { sq: "Manual ose me motor", en: "Manual or motorised" }]
+      ],
       w: [3, 8, 5], dpt: [3, 8, 5], drives: ["manual", "somfy", "becker"], extras: ["led", "wind"] },
 
-    { id: "cadra", cat: "parasol", plan: "parasol", fabric: true,
+    { id: "cadra", cat: "parasol", plan: "parasol", fabric: true, view: true, small: true,
+      photos: ["assets/img/3d-cadra.webp", "assets/img/3d-cadra-2.webp"],
       sq: "Çadra", en: "Parasols",
       d: { sq: "Çadra të mëdha për oborre, restorante dhe kafene, me strukturë të qëndrueshme.",
            en: "Large parasols for gardens, restaurants and cafés, with a sturdy frame." },

@@ -2,7 +2,7 @@
 
 Website for [Loni Tenda](https://loni-ks.com/) ([@tenda.loni](https://www.instagram.com/tenda.loni/)), a maker of bioclimatic pergolas, glass roofs, guillotine and sliding glass, ZIP screens and awnings in Davidovc, Shtime, Kosovo. +20 years, certified ISO 9001, 14001, 45001 (TÜV AUSTRIA), factory production control 2+ (Inspecco) and CE.
 
-A fast, single-page site with no build step and no dependencies. It is in **Albanian** by default, with an **English** toggle (the choice is remembered). All photos and technical data come from Loni's 2026 catalogue; the 3D film is made for this site.
+A fast, single-page site with no build step and no dependencies. It is in **Albanian** by default, with an **English** toggle (the choice is remembered). All photos and technical data come from Loni's 2026 catalogue; the 3D film and the pictures marked "Vizualizim 3D" are made for this site.
 
 **Live:** https://ariongj.github.io/LoniKS/
 
@@ -10,11 +10,11 @@ A fast, single-page site with no build step and no dependencies. It is in **Alba
 
 - **Photos that open like louvres.** The hero shows images from Loni's catalogue (the two sharp enough for full screen; add more in `hero` once there are photos at least 1600 px wide). Each new photo is sliced into horizontal slats that turn open, the way a bioclimatic roof does. It plays on its own and can be swiped on phones. The loader opens the same way.
 - **Inside the pergola.** Scrolling opens the louvres, takes the pergola apart so each part can be read (louvres, motor, frame, LED, posts), then puts it back together as evening falls. The film is rendered in 3D from a simplified model after the catalogue's render, and the page says so. Phones get their own upright version. Visitors who prefer less motion get the open pergola as one picture with the parts listed.
-- **The pergola in six configurations.** Standard, double, modular and the three wall-mounted versions, using the catalogue's product renders on a studio backdrop, next to the real specs. Browse with the tabs, the arrows or a swipe.
+- **Louvres you turn yourself.** Standard, double, modular and the three wall-mounted versions, modelled after the catalogue's drawings. Drag the slider or the picture and the louvres open, while the sun moves across the terrace. Works with the keyboard too.
 - **Product viewer.** Every product with photos opens a gallery with its installation photos and technical renders, and the specs from the catalogue (sizes, glass, motors, fabric, warranties), plus a button that loads that product into the quote builder. Photos can be swiped on phones.
 - **What it's made of.** Under the intro: aluminium, glass, fabric, and motors & LED, each with the facts from the catalogue.
 - **Side closures, certificates, 20 years.** A photo grid of ZIP screens, guillotine and sliding glass and aluminium panels. Certificate cards styled after Loni's TÜV documents. A giant "20" filled with photos of their projects, as in their anniversary post.
-- **Quote builder with a spec sheet.** Pick the product, width and depth (or height), RAL colour, fabric, motor (SOMFY / BECKER / manual) and extras. A scaled plan or front view draws itself with dimension lines, and a spec sheet with a reference number fills in as you go, then gets stamped when sent. The request opens in the visitor's email app addressed to `tenda@loni-ks.com`, fully written out (or in WhatsApp, if a number is set). It can also be copied.
+- **Quote builder with a spec sheet.** Pick the product, width and depth (or height), RAL colour, fabric, motor (SOMFY / BECKER / manual) and extras. The product appears in 3D in the exact frame and fabric colour chosen (pergola, glass roof and guillotine glass also in the evening, once LED lighting is added). A scaled plan or front view draws itself with dimension lines, and a spec sheet with a reference number fills in as you go, then gets stamped when sent. The request opens in the visitor's email app addressed to `tenda@loni-ks.com`, fully written out (or in WhatsApp, if a number is set). It can also be copied.
 - In Loni's brand: black, white and Loni red, the badge logo, and the "When it comes to quality" line from their own posts.
 
 ## Quality checks
@@ -72,8 +72,8 @@ Everything is in **`js/config.js`**:
 | `hours` | Opening hours per day (`null` = closed), shown in the contact section. Set to Monday–Friday 08:00–17:00 from the old site. Leave `hours: null` to hide them. If you change them, change `openingHoursSpecification` in `index.html` too |
 | `hero` | The hero slides: photo and caption |
 | `materials` | The four "what it's made of" items under the intro |
-| `featured` | The featured product and its configuration renders |
-| `products` | The catalogue and the quote builder. With `photos` a product gets a photo card and a gallery; without, it's listed under "Edhe tenda & çadra". `specs` are the rows in the viewer |
+| `featured` | The featured product and its configurations; `scene` is the start of the picture names in `assets/3d/` |
+| `products` | The catalogue and the quote builder. `photos` fill the card and the gallery; `small: true` puts the card in the "Tenda & çadra" row; `view: true` shows it in 3D in the quote builder. `specs` are the rows in the viewer |
 | `closures` | The side-closure photo grid |
 | `certificates` | The certificate cards |
 | `story` | "20 vite me ju": one large photo (`lead`) and the row of finished jobs (`work`) |
@@ -112,7 +112,7 @@ Please confirm with Loni:
 Still to add:
 
 - **Factory and team photos.** Add them to `story.work`. Use the photos from the "20 vite me ju" post.
-- **Photos for the remaining awnings** (cassette, classic, window, double, parasols): add `photos` to those products and they get their own cards.
+- **Real photos of the awnings and parasols.** They have 3D pictures now, marked as such. Put real photos first in their `photos` as soon as there are some.
 - **WhatsApp.** No messaging number is set, so quotes go by email. If one of the phones is on WhatsApp, put it in `whatsapp`.
 - **Logo.** The badge in `index.html` (`#badge`) and `assets/favicon.svg` is a vector redraw of the LONI tenda logo. Swap in the official file if you have it.
 - **Size ranges** in the quote builder follow the catalogue's maximums where it gives them; the minimums are sensible defaults.
@@ -130,10 +130,12 @@ js/image-sizes.js width and height of each photo (made by tools/image-sizes.py)
 js/pergola-3d.js  size of the 3D film and where each part is in it (made by tools/pergola-pack.py)
 js/main.js        everything else
 assets/img/       photos and renders (WebP, full + 960 px)
+assets/3d/        3D pictures: the louvres that turn, and every product in every colour
 assets/pergola/   frames of the 3D film: w... for computers, t... for phones
 assets/fonts/     the four typefaces (WOFF2, Latin subset)
 tools/            image-sizes.py, set-domain.py, and zip-screen.py (fabric and bar for "Uleni perden"),
-                  pergola-3d.py (the Blender model and film) and pergola-pack.py (frames to WebP)
+                  pergola-3d.py (the Blender model and film) and pergola-pack.py (frames to WebP),
+                  products-3d.py (every product in 3D) and products-pack.py (pictures to WebP)
 pergola/, gijot/, na-kontakto/, ...   forwarding pages for the old site's addresses
 ```
 
